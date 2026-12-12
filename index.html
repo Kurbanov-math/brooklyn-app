@@ -85,7 +85,7 @@ const I18N = {
     groups: "Группы", newGroup: "Новая группа", gName: "Название", course: "Курс", format: "Тип занятий", teacherL: "Учитель", schedule: "Расписание", minutes: "Длительность урока, мин", maxSt: "Макс. учеников", fines: "Штрафы", on: "вкл", off: "выкл",
     formats: "Типы занятий и цены в месяц", newPrice: "Новая цена", fromDate: "С даты", addFormat: "Новый тип занятий", courses: "Курсы", addCourse: "Добавить курс", fineAmounts: "Суммы штрафов",
     soon: "Ваш раздел появится на следующем этапе. Спасибо за терпение!", notReg: "Сначала зарегистрируйтесь в боте: нажмите /start.", frozenMsg: "Ваш доступ приостановлен. Обратитесь к администратору.", openInTg: "Откройте приложение через бота в Telegram.",
-    waitOwners: "Ждём подтверждения остальных владельцев", approve: "Подтвердить", share: "Доля, %", sent: "Готово", members: "Ученики группы",
+    waitOwners: "Ждём подтверждения остальных владельцев", approve: "Подтвердить", share: "Доля, %", sent: "Готово", members: "Ученики группы", addStudent: "Добавить ученика в группу", removeFrom: "Убрать",
   },
   uz: {
     owner: "Egasi", admin: "Admin", teacher: "O‘qituvchi", student: "O‘quvchi", parent: "Ota-ona", support: "Yordam",
@@ -101,7 +101,7 @@ const I18N = {
     groups: "Guruhlar", newGroup: "Yangi guruh", gName: "Nomi", course: "Kurs", format: "Dars turi", teacherL: "O‘qituvchi", schedule: "Jadval", minutes: "Dars davomiyligi, daq", maxSt: "Maks. o‘quvchi", fines: "Jarimalar", on: "yoq", off: "o‘chiq",
     formats: "Dars turlari va oylik narxlar", newPrice: "Yangi narx", fromDate: "Sanadan", addFormat: "Yangi dars turi", courses: "Kurslar", addCourse: "Kurs qo‘shish", fineAmounts: "Jarima summalari",
     soon: "Bo‘limingiz keyingi bosqichda paydo bo‘ladi.", notReg: "Avval botda ro‘yxatdan o‘ting: /start.", frozenMsg: "Kirish to‘xtatilgan. Administratorga murojaat qiling.", openInTg: "Ilovani Telegram bot orqali oching.",
-    waitOwners: "Boshqa egalarning tasdig‘i kutilmoqda", approve: "Tasdiqlash", share: "Ulush, %", sent: "Tayyor", members: "Guruh o‘quvchilari",
+    waitOwners: "Boshqa egalarning tasdig‘i kutilmoqda", approve: "Tasdiqlash", share: "Ulush, %", sent: "Tayyor", members: "Guruh o‘quvchilari", addStudent: "Guruhga o‘quvchi qo‘shish", removeFrom: "Chiqarish",
   },
   en: {
     owner: "Owner", admin: "Admin", teacher: "Teacher", student: "Student", parent: "Parent", support: "Support",
@@ -117,7 +117,7 @@ const I18N = {
     groups: "Groups", newGroup: "New group", gName: "Name", course: "Course", format: "Lesson type", teacherL: "Teacher", schedule: "Schedule", minutes: "Lesson length, min", maxSt: "Max students", fines: "Penalties", on: "on", off: "off",
     formats: "Lesson types and monthly prices", newPrice: "New price", fromDate: "From date", addFormat: "New lesson type", courses: "Courses", addCourse: "Add course", fineAmounts: "Penalty amounts",
     soon: "Your section is coming in the next stage.", notReg: "Please register in the bot first: /start.", frozenMsg: "Your access is paused. Contact the administrator.", openInTg: "Open the app from the Telegram bot.",
-    waitOwners: "Waiting for other owners to confirm", approve: "Approve", share: "Share, %", sent: "Done", members: "Group students",
+    waitOwners: "Waiting for other owners to confirm", approve: "Approve", share: "Share, %", sent: "Done", members: "Group students", addStudent: "Add student to group", removeFrom: "Remove",
   },
 };
 const MONTHS = { ru: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], uz: ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentyabr","Oktyabr","Noyabr","Dekabr"], en: ["January","February","March","April","May","June","July","August","September","October","November","December"] };
@@ -334,7 +334,17 @@ function adminGroups() {
       <label class="row" style="font-size:14px"><input id="g_pen" type="checkbox" style="width:22px;height:22px" ${x.penalties_enabled ? "checked" : ""}> ${t("fines")}</label>
       <div class="row"><button class="btn" style="flex:1" data-a="groupSave" data-v="${g === "new" ? "" : g}">${t("save")}</button><button class="btn ghost" data-a="ui" data-v="group">${t("cancel")}</button></div>
     </div>
-    ${g !== "new" ? `<div class="h">${t("members")}</div>${S.d.members ? (S.d.members.length ? S.d.members.map((m) => `<div class="card"><div class="kv"><span style="color:#16181D">${esc(m.full_name)}</span><span>${esc(prettyPhone(m.phone))}</span></div></div>`).join("") : `<div class="muted">${t("none")}</div>`) : loading()}` : ""}`;
+    ${g !== "new" ? `<div class="h">${t("members")} ${S.d.members ? `(${S.d.members.length}/${x.max_students})` : ""}</div>
+      ${S.ui.addSt ? `<div class="card">
+          <input id="gq" placeholder="${t("search")}" value="${esc(S.d.gq || "")}">
+          ${(S.d.found || []).map((st) => `<div class="row between" style="border-top:1px solid #ECEEF1;padding-top:6px">
+              <span class="col" style="gap:2px"><b>${esc(st.full_name)}</b><span class="muted">${esc(prettyPhone(st.phone))}${st.groups.length ? " · " + st.groups.map(esc).join(", ") : ""}</span></span>
+              <button class="btn small" data-a="memberAdd" data-v="${st.id}">+</button></div>`).join("")}
+          ${S.d.found && !S.d.found.length ? `<div class="muted">${t("none")}</div>` : ""}
+          <button class="btn ghost small" data-a="ui" data-v="addSt">${t("cancel")}</button>
+        </div>` : `<button class="btn dash" data-a="addSt">+ ${t("addStudent")}</button>`}
+      ${S.d.members ? (S.d.members.length ? S.d.members.map((m) => `<div class="card"><div class="row between"><span class="col" style="gap:2px"><span>${esc(m.full_name)}</span><span class="muted">${esc(prettyPhone(m.phone))}</span></span>
+          <button class="btn red small" data-a="memberRemove" data-v="${m.id}">${t("removeFrom")}</button></div></div>`).join("") : `<div class="muted">${t("none")}</div>`) : loading()}` : ""}`;
   }
   return `<button class="btn dash" data-a="group" data-v="new">+ ${t("newGroup")}</button>
     ${r.groups.length ? "" : `<div class="muted">${t("none")}</div>`}
@@ -382,11 +392,14 @@ const ACT = {
     if (s === "deleted" && !confirm(t("del") + "?")) return;
     await run(async () => { await api("personStatus", { id: v, status: s, reason: val("reason_" + v) }); S.ui.person = null; await loadPeople(); render(); }, t("sent"));
   },
-  group: async (v) => { S.ui.group = v; S.d.members = null; render(); if (v !== "new") await run(async () => { S.d.members = (await api("groupMembers", { id: v })).members; render(); }); },
+  group: async (v) => { S.ui.group = v; S.ui.addSt = false; S.d.found = null; S.d.members = null; render(); if (v !== "new") await run(async () => { S.d.members = (await api("groupMembers", { id: v })).members; render(); }); },
   groupSave: async (v) => run(async () => {
     await api("groupSave", { id: v || null, name: val("g_name"), course_id: val("g_course"), format_id: val("g_format"), teacher_id: val("g_teacher"), schedule: val("g_sched"), lesson_minutes: val("g_min"), max_students: val("g_max"), penalties_enabled: document.getElementById("g_pen").checked });
     S.ui.group = null; await loadRefs(); render();
   }, t("sent")),
+  addSt: async () => { S.ui.addSt = true; S.d.gq = ""; render(); await run(async () => { S.d.found = (await api("studentSearch", { q: "" })).students; render(); }); },
+  memberAdd: async (v) => run(async () => { await api("groupAddMember", { group_id: S.ui.group, student_id: v }); S.d.members = (await api("groupMembers", { id: S.ui.group })).members; S.d.found = (await api("studentSearch", { q: S.d.gq || "" })).students; await loadRefs(); render(); }, t("sent")),
+  memberRemove: async (v) => { if (!confirm(t("removeFrom") + "?")) return; await run(async () => { await api("groupRemoveMember", { group_id: S.ui.group, student_id: v }); S.d.members = (await api("groupMembers", { id: S.ui.group })).members; await loadRefs(); render(); }, t("sent")); },
   price: async (v) => { S.ui.price = v; render(); },
   formatPrice: async (v) => run(async () => { await api("formatPrice", { format_id: v, amount: val("pr_amount"), valid_from: val("pr_from") }); S.ui.price = null; await loadRefs(); render(); }, t("sent")),
   formatAdd: async () => run(async () => { await api("formatAdd", { name: val("nf_name") }); await loadRefs(); render(); }, t("sent")),
@@ -404,6 +417,16 @@ document.addEventListener("click", (e) => {
   if (fn) fn(el.dataset.v, el);
 });
 let searchTimer;
+let gqTimer;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "gq") return;
+  S.d.gq = e.target.value; clearTimeout(gqTimer);
+  gqTimer = setTimeout(() => run(async () => {
+    S.d.found = (await api("studentSearch", { q: S.d.gq })).students;
+    const pos = e.target.selectionStart; render();
+    const inp = document.getElementById("gq"); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  }), 350);
+});
 document.addEventListener("input", (e) => {
   if (e.target.id !== "pq") return;
   S.d.q = e.target.value; clearTimeout(searchTimer);
