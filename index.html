@@ -25,6 +25,7 @@ button{cursor:pointer}
 .chip{height:30px;padding:0 12px;border-radius:15px;border:1px solid #3D434E;background:transparent;color:#fff;font-size:12px;font-weight:600}
 .chip.on{background:#fff;color:#16181D}
 .main{flex:1;overflow-y:auto;padding:12px 16px 20px;display:flex;flex-direction:column;gap:10px}
+.main>*{flex-shrink:0}
 .nav{display:flex;border-top:1px solid #E3E5E9;background:#fff;padding-bottom:env(safe-area-inset-bottom)}
 .nav button{flex:1;min-height:56px;border:0;background:none;font-size:11px;font-weight:600;color:#5F6673;border-top:2px solid transparent;padding:0 2px}
 .nav button.on{color:#2563EB;border-top-color:#2563EB}
@@ -73,7 +74,7 @@ if (tg) { tg.ready(); tg.expand(); }
 const I18N = {
   ru: {
     owner: "Владелец", admin: "Админ", teacher: "Учитель", student: "Ученик", parent: "Родитель", support: "Саппорт",
-    navOwner: ["Главная", "Финансы"], navAdmin: ["Главная", "Оплаты", "Люди", "Группы", "Настройки"],
+    navOwner: ["Главная", "Финансы", "Зарплаты", "Отзывы"], navTeacher: ["Группы", "Финансы", "Сертификаты", "Связь"], navAdmin: ["Главная", "Оплаты", "Люди", "Группы", "Настройки"],
     students: "Ученики", staff: "Персонал", revenueMonth: "Выручка за месяц", owners: "Владельцы", addOwner: "Добавить владельца",
     revenue: "Выручка", expenses: "Расходы", net: "Чистый доход", mine: "Мой чистый доход",
     regs: "Новые заявки", regHint: "Позвоните родителю, подтвердите номер и выберите группу.", noRegs: "Новых заявок нет",
@@ -86,10 +87,17 @@ const I18N = {
     formats: "Типы занятий и цены в месяц", newPrice: "Новая цена", fromDate: "С даты", addFormat: "Новый тип занятий", courses: "Курсы", addCourse: "Добавить курс", fineAmounts: "Суммы штрафов",
     soon: "Ваш раздел появится на следующем этапе. Спасибо за терпение!", notReg: "Сначала зарегистрируйтесь в боте: нажмите /start.", frozenMsg: "Ваш доступ приостановлен. Обратитесь к администратору.", openInTg: "Откройте приложение через бота в Telegram.",
     waitOwners: "Ждём подтверждения остальных владельцев", approve: "Подтвердить", share: "Доля, %", sent: "Готово", members: "Ученики группы", addStudent: "Добавить ученика в группу", removeFrom: "Убрать",
+    needGroupFirst: "Сначала создайте группу во вкладке «Группы».", transfers: "Трансферы", teacherGroups: "Группы учителя", saveGroups: "Сохранить группы", groupsIfTeacher: "Группы (если роль — учитель)",
+    attIn: "Был", attOut: "Не был", attOnline: "Онлайн", gradeFor: "Оценка за урок для всей группы", kindActivity: "Активность", kindFormulas: "Формулы", kindMinitest: "Минитест", outOf: "Из скольких (заданий или баллов)",
+    transfer: "Трансфер", moveTo: "Перевести в группу (заявка админу)", saveLesson: "Сохранить урок", noStudents: "В группе пока нет учеников", myGroups: "Мои группы", noMyGroups: "Вам пока не назначены группы. Попросите админа отметить их галочками.",
+    salary: "Зарплата", noRule: "Ставка ещё не утверждена владельцами", visits: "Посещений", hours: "Часов",
+    certMine: "Мои сертификаты", certStudents: "Сертификаты учеников", certTitle: "Название (например: IELTS 8.0)", upload: "Загрузить", file: "Файл",
+    fbComplaint: "Жалоба", fbIdea: "Предложение", fbReview: "Отзыв", fbText: "Напишите, что хотите сказать", anon: "Отправить анонимно", send: "Отправить", fbThanks: "Спасибо! Сообщение получено",
+    payNow: "Сейчас", payChange: "Изменить ставку", payFixed: "Фикс. в месяц", payHourly: "За час", payPercent: "Процент", payValue: "Сумма или процент", payWait: "Ждёт подтверждения", future: "Будущий день: заполнить нельзя",
   },
   uz: {
     owner: "Egasi", admin: "Admin", teacher: "O‘qituvchi", student: "O‘quvchi", parent: "Ota-ona", support: "Yordam",
-    navOwner: ["Asosiy", "Moliya"], navAdmin: ["Asosiy", "To‘lovlar", "Odamlar", "Guruhlar", "Sozlamalar"],
+    navOwner: ["Asosiy", "Moliya", "Maoshlar", "Fikrlar"], navTeacher: ["Guruhlar", "Moliya", "Sertifikatlar", "Aloqa"], navAdmin: ["Asosiy", "To‘lovlar", "Odamlar", "Guruhlar", "Sozlamalar"],
     students: "O‘quvchilar", staff: "Xodimlar", revenueMonth: "Oylik tushum", owners: "Egalar", addOwner: "Ega qo‘shish",
     revenue: "Tushum", expenses: "Xarajatlar", net: "Sof daromad", mine: "Mening sof daromadim",
     regs: "Yangi arizalar", regHint: "Ota-onaga qo‘ng‘iroq qiling, raqamni tasdiqlang va guruhni tanlang.", noRegs: "Yangi arizalar yo‘q",
@@ -101,11 +109,11 @@ const I18N = {
     groups: "Guruhlar", newGroup: "Yangi guruh", gName: "Nomi", course: "Kurs", format: "Dars turi", teacherL: "O‘qituvchi", schedule: "Jadval", minutes: "Dars davomiyligi, daq", maxSt: "Maks. o‘quvchi", fines: "Jarimalar", on: "yoq", off: "o‘chiq",
     formats: "Dars turlari va oylik narxlar", newPrice: "Yangi narx", fromDate: "Sanadan", addFormat: "Yangi dars turi", courses: "Kurslar", addCourse: "Kurs qo‘shish", fineAmounts: "Jarima summalari",
     soon: "Bo‘limingiz keyingi bosqichda paydo bo‘ladi.", notReg: "Avval botda ro‘yxatdan o‘ting: /start.", frozenMsg: "Kirish to‘xtatilgan. Administratorga murojaat qiling.", openInTg: "Ilovani Telegram bot orqali oching.",
-    waitOwners: "Boshqa egalarning tasdig‘i kutilmoqda", approve: "Tasdiqlash", share: "Ulush, %", sent: "Tayyor", members: "Guruh o‘quvchilari", addStudent: "Guruhga o‘quvchi qo‘shish", removeFrom: "Chiqarish",
+    waitOwners: "Boshqa egalarning tasdig‘i kutilmoqda", approve: "Tasdiqlash", share: "Ulush, %", sent: "Tayyor", members: "Guruh o‘quvchilari", addStudent: "Guruhga o‘quvchi qo‘shish", removeFrom: "Chiqarish", attIn: "Keldi", attOut: "Kelmadi", attOnline: "Onlayn", transfer: "Ko‘chirish", saveLesson: "Darsni saqlash", send: "Yuborish", fbComplaint: "Shikoyat", fbIdea: "Taklif", fbReview: "Fikr", salary: "Maosh",
   },
   en: {
     owner: "Owner", admin: "Admin", teacher: "Teacher", student: "Student", parent: "Parent", support: "Support",
-    navOwner: ["Home", "Finance"], navAdmin: ["Home", "Payments", "People", "Groups", "Settings"],
+    navOwner: ["Home", "Finance", "Salaries", "Feedback"], navTeacher: ["Groups", "Pay", "Certificates", "Feedback"], navAdmin: ["Home", "Payments", "People", "Groups", "Settings"],
     students: "Students", staff: "Staff", revenueMonth: "Revenue this month", owners: "Owners", addOwner: "Add owner",
     revenue: "Revenue", expenses: "Expenses", net: "Net income", mine: "My net income",
     regs: "New requests", regHint: "Call the parent, confirm the number and pick a group.", noRegs: "No new requests",
@@ -117,7 +125,7 @@ const I18N = {
     groups: "Groups", newGroup: "New group", gName: "Name", course: "Course", format: "Lesson type", teacherL: "Teacher", schedule: "Schedule", minutes: "Lesson length, min", maxSt: "Max students", fines: "Penalties", on: "on", off: "off",
     formats: "Lesson types and monthly prices", newPrice: "New price", fromDate: "From date", addFormat: "New lesson type", courses: "Courses", addCourse: "Add course", fineAmounts: "Penalty amounts",
     soon: "Your section is coming in the next stage.", notReg: "Please register in the bot first: /start.", frozenMsg: "Your access is paused. Contact the administrator.", openInTg: "Open the app from the Telegram bot.",
-    waitOwners: "Waiting for other owners to confirm", approve: "Approve", share: "Share, %", sent: "Done", members: "Group students", addStudent: "Add student to group", removeFrom: "Remove",
+    waitOwners: "Waiting for other owners to confirm", approve: "Approve", share: "Share, %", sent: "Done", members: "Group students", addStudent: "Add student to group", removeFrom: "Remove", attIn: "Present", attOut: "Absent", attOnline: "Online", transfer: "Transfer", saveLesson: "Save lesson", send: "Send", fbComplaint: "Complaint", fbIdea: "Suggestion", fbReview: "Review", salary: "Salary",
   },
 };
 const MONTHS = { ru: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], uz: ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentyabr","Oktyabr","Noyabr","Dekabr"], en: ["January","February","March","April","May","June","July","August","September","October","November","December"] };
@@ -156,11 +164,12 @@ function views() {
   return v;
 }
 const LOADERS = {
-  owner: [() => loadOwnerHome(), () => loadFinance()],
-  admin: [() => loadAdminHome(), () => loadPayments(), () => loadPeople(), () => loadRefs(), () => loadRefs()],
+  owner: [() => loadOwnerHome(), () => loadFinance(), async () => { S.d.pay = await api("ownerPay"); }, async () => { S.d.fb = (await api("ownerFeedback")).items; }],
+  admin: [() => loadAdminHome(), () => loadPayments(), async () => { await Promise.all([loadPeople(), loadRefs()]); }, () => loadRefs(), () => loadRefs()],
+  teacher: [async () => { S.d.tgroups = (await api("teacherGroups")).groups; }, async () => { S.d.tfin = (await api("teacherFinance")).months; }, () => loadCerts(), null],
 };
 async function openTab(i) {
-  S.tab = i; S.ui = {}; render();
+  const keep = { cscope: S.ui.cscope }; S.tab = i; S.ui = keep; S.d.lesson = null; render();
   const l = LOADERS[S.view] && LOADERS[S.view][i];
   if (l) await run(async () => { await l(); render(); });
 }
@@ -170,13 +179,16 @@ async function loadAdminHome() { const [h, r] = await Promise.all([api("adminHom
 async function loadPayments() { S.d.pays = await api("payments"); }
 async function loadPeople() { S.d.people = (await api("people", { q: S.d.q || "" })).people; }
 async function loadRefs() { S.d.refs = await api("refs"); }
+async function loadCerts() { const sc = S.ui.cscope || "mine"; S.d.certs = (await api("certList", { scope: sc })).certs; if (sc === "students" && !S.d.myst) S.d.myst = (await api("myStudents")).students; }
+async function loadLesson(groupId, date) { const L = await api("lessonGet", { group_id: groupId, date }); L.kind = L.lesson ? L.lesson.grade_kind : "activity"; L.total = L.lesson && L.lesson.grade_total ? String(L.lesson.grade_total) : ""; S.d.lesson = L; }
 
 // ---------- Отрисовка ----------
 function render() {
   const app = document.getElementById("app");
   if (S.fatal) { app.innerHTML = `<div class="center"><div class="name">Brooklyn Academy</div><div class="muted">${esc(S.fatal)}</div></div>`; return; }
   const vs = views();
-  const navs = { owner: t("navOwner"), admin: t("navAdmin") };
+  const navs = { owner: t("navOwner"), admin: t("navAdmin"), teacher: t("navTeacher") };
+  const oldMain = document.querySelector(".main"); const scroll = oldMain ? oldMain.scrollTop : 0;
   const nav = navs[S.view] || [];
   app.innerHTML = `
     <div class="head">
@@ -188,10 +200,12 @@ function render() {
     </div>
     <div class="main">${body()}</div>
     ${nav.length ? `<div class="nav">${nav.map((n, i) => `<button class="${S.tab === i ? "on" : ""}" data-a="tab" data-v="${i}">${esc(n)}</button>`).join("")}</div>` : ""}`;
+  const nm = document.querySelector(".main"); if (nm && S.keepScroll) nm.scrollTop = scroll; S.keepScroll = false;
 }
 
 function body() {
-  if (S.view === "owner") return S.tab === 0 ? ownerHome() : ownerFinance();
+  if (S.view === "owner") return [ownerHome, ownerFinance, ownerPay, ownerFb][S.tab]();
+  if (S.view === "teacher") return [teacherGroups, teacherFin, teacherCerts, feedbackView][S.tab]();
   if (S.view === "admin") return [adminHome, adminPays, adminPeople, adminGroups, adminSettings][S.tab]();
   return `<div class="center"><div class="name">${esc(t(S.view))}</div><div class="muted">${esc(t("soon"))}</div></div>`;
 }
@@ -263,6 +277,9 @@ function adminHome() {
       <button class="btn" data-a="expenseAdd">${t("save")}</button>
       ${h.expenses.map((e) => `<div class="kv" style="border-top:1px solid #ECEEF1;padding-top:6px"><span>${esc(e.spent_on.slice(5))} · ${esc(e.comment)}</span><b>${fmt(e.amount)}</b></div>`).join("")}
     </div>` : ""}
+    ${h.transfers && h.transfers.length ? `<div class="h">${t("transfers")}</div>${h.transfers.map((x) => `<div class="card yellow-card">
+      <b>${esc(x.student && x.student.full_name)}</b><div class="muted">${esc(x.fromg && x.fromg.name)} → ${esc(x.tog && x.tog.name)} · ${esc(x.by && x.by.full_name)}</div>
+      <div class="row"><button class="btn green" style="flex:1" data-a="trOk" data-v="${x.id}">${t("confirm")}</button><button class="btn red" data-a="trNo" data-v="${x.id}">${t("reject")}</button></div></div>`).join("")}` : ""}
     <div class="h">${t("regs")}</div>
     <div class="muted" style="padding:0 2px">${h.regs.length ? t("regHint") : t("noRegs")}</div>
     ${h.regs.map((g) => `<div class="card">
@@ -270,7 +287,7 @@ function adminHome() {
       <div class="kv"><span>${t("student")}</span><span>${esc(prettyPhone(g.phone))}</span></div>
       <div class="kv"><span>${t("parent")}</span><a href="tel:+${esc(g.parent_phone)}" style="font-weight:600">${esc(prettyPhone(g.parent_phone))}</a></div>
       <div class="kv"><span>Откуда</span><span>${esc(g.source)}</span></div>
-      ${S.ui.pick === g.id ? `<div class="col"><div class="muted ok" style="font-weight:600">${t("pickGroup")}:</div>${groupOpts}<button class="btn ghost small" data-a="regApprove" data-v="${g.id}" data-g="">${t("noGroup")}</button></div>`
+      ${S.ui.pick === g.id ? `<div class="col"><div class="muted ok" style="font-weight:600">${t("pickGroup")}:</div>${r.groups.length ? groupOpts : `<div class="muted bad">${t("needGroupFirst")}</div>`}<button class="btn ghost small" data-a="pick" data-v="">${t("cancel")}</button></div>`
         : `<div class="row"><button class="btn green" style="flex:1" data-a="pick" data-v="${g.id}">${t("parentOk")}</button><button class="btn red" data-a="regReject" data-v="${g.id}">${t("reject")}</button></div>`}
     </div>`).join("")}`;
 }
@@ -298,6 +315,7 @@ function adminPeople() {
     ${S.ui.add ? `<div class="card">
       <input id="pa_last" placeholder="${t("lastName")}"><input id="pa_first" placeholder="${t("firstName")}"><input id="pa_phone" placeholder="${t("phone")}: 90 123 45 67" inputmode="tel">
       <select id="pa_role">${roles.map((r) => `<option value="${r}">${esc(t(r))}</option>`).join("")}</select>
+      ${S.d.refs && S.d.refs.groups.length ? `<div class="muted">${t("groupsIfTeacher")}</div>${S.d.refs.groups.map((g) => `<label class="row" style="font-size:14px"><input type="checkbox" class="pa_g" value="${g.id}" style="width:22px;height:22px"> ${esc(g.name)}${g.teacher ? ` <span class="muted">(${esc(g.teacher)})</span>` : ""}</label>`).join("")}` : ""}
       <div class="row"><button class="btn" style="flex:1" data-a="personAdd">${t("save")}</button><button class="btn ghost" data-a="ui" data-v="add">${t("cancel")}</button></div>
     </div>` : `<button class="btn dash" data-a="ui" data-v="add">+ ${t("addPerson")}</button>`}
     ${!list ? loading() : list.length ? "" : `<div class="muted">${t("none")}</div>`}
@@ -309,6 +327,9 @@ function adminPeople() {
           <span class="pill" style="${fr ? "background:#DBEAFE;color:#1E40AF" : ""}">${fr ? t("frozen") : p.roles.map((r) => esc(t(r))).join(", ")}</span>
         </button>
         ${open && !p.roles.includes("owner") ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:8px">
+          ${p.roles.includes("teacher") && S.d.refs ? `<div class="muted" style="font-weight:600">${t("teacherGroups")}</div>
+            ${S.d.refs.groups.map((g) => `<label class="row" style="font-size:14px"><input type="checkbox" class="tg_${p.id}" value="${g.id}" style="width:22px;height:22px" ${p.teaches.includes(g.id) ? "checked" : ""}> ${esc(g.name)}${g.teacher && !p.teaches.includes(g.id) ? ` <span class="muted">(${esc(g.teacher)})</span>` : ""}</label>`).join("")}
+            <button class="btn small" data-a="teacherGroups" data-v="${p.id}">${t("saveGroups")}</button>` : ""}
           ${fr && p.status_reason ? `<div class="muted">${esc(p.status_reason)}</div>` : ""}
           <input id="reason_${p.id}" placeholder="${t("reason")}">
           <div class="row"><button class="btn blue" style="flex:1" data-a="status" data-v="${p.id}" data-s="${fr ? "active" : "frozen"}">${fr ? t("unfreeze") : t("freeze")}</button>
@@ -373,6 +394,117 @@ function adminSettings() {
       <div class="row"><input id="nc_name" placeholder="${t("addCourse")}"><button class="btn" data-a="courseAdd">+</button></div></div>`;
 }
 
+
+// ===== Учитель =====
+function gradeOf(done, total) {
+  const d = parseInt(done, 10), tt = parseInt(total, 10);
+  if (isNaN(d) || !tt || d < 0 || d > tt) return { g: "—", p: "", bg: "#F1F2F4", fg: "#8A93A3" };
+  const p = Math.floor(d * 100 / tt);
+  const g = d >= tt ? "5+" : d === 0 ? "0" : p < 20 ? "1" : p < 40 ? "2" : p < 60 ? "3" : p < 80 ? "4" : "5";
+  const c = g === "5+" || g === "5" ? ["#DCFCE7", "#166534"] : g === "4" ? ["#DBEAFE", "#1E40AF"] : g === "3" ? ["#FEF3C7", "#92400E"] : ["#FEE2E2", "#991B1B"];
+  return { g, p: p + "%", bg: c[0], fg: c[1] };
+}
+function teacherGroups() {
+  if (S.ui.tgroup) return lessonView();
+  const gs = S.d.tgroups; if (!gs) return loading();
+  if (!gs.length) return `<div class="center"><div class="muted">${t("noMyGroups")}</div></div>`;
+  return `<div class="muted">${t("myGroups")}</div>` + gs.map((g) => `<button class="card" style="border:0;text-align:left;color:#16181D" data-a="tgOpen" data-v="${g.id}">
+    <div class="row between"><b style="font-size:16px">${esc(g.name)}</b><span class="acc" style="font-size:13px;font-weight:600">${g.count} ›</span></div>
+    <div class="muted">${esc(g.schedule || "")}</div></button>`).join("");
+}
+function lessonView() {
+  const L = S.d.lesson;
+  const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="tgBack">‹ ${t("myGroups")}</button>`;
+  if (!L) return back + loading();
+  const [y, m] = L.date.split("-").map(Number);
+  const ym = L.date.slice(0, 7);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(`<button class="empty"></button>`);
+  for (let d = 1; d <= days; d++) {
+    const key = `${ym}-${String(d).padStart(2, "0")}`, fut = key > L.today, has = L.lessonDays.includes(key);
+    cells.push(`<button class="${L.date === key ? "sel" : ""}" style="height:40px;${fut ? "opacity:.35" : ""}" data-a="lday" data-v="${key}" ${fut ? "disabled" : ""}><span class="n">${d}</span><span style="width:6px;height:6px;border-radius:3px;background:${has ? "#15803D" : "transparent"}"></span></button>`);
+  }
+  const fut = L.date > L.today;
+  const kinds = [["activity", t("kindActivity")], ["formulas", t("kindFormulas")], ["minitest", t("kindMinitest")]];
+  const atts = [["present", t("attIn"), "#DCFCE7", "#166534", "#86EFAC"], ["absent", t("attOut"), "#FEE2E2", "#991B1B", "#FCA5A5"], ["online", t("attOnline"), "#DBEAFE", "#1E40AF", "#93C5FD"]];
+  const fineName = (f) => f["name_" + S.lang] || f.name_ru;
+  const rows = L.rows.map((r) => {
+    const gr = gradeOf(r.done, L.total);
+    return `<div class="card">
+      <div class="row between"><b>${esc(r.full_name)}</b><button class="btn ghost small" data-a="trOpen" data-v="${r.id}">${t("transfer")}</button></div>
+      <div class="row" style="gap:4px">${atts.map(([id, lb, bg, fg, br]) => `<button class="btn small" style="flex:1;background:${r.att === id ? bg : "#fff"};color:${r.att === id ? fg : "#5F6673"};border:1px solid ${r.att === id ? br : "#D5D8DE"}" data-a="att" data-v="${r.id}" data-s="${id}">${lb}</button>`).join("")}</div>
+      <div class="row"><input id="done_${r.id}" class="done" data-id="${r.id}" inputmode="numeric" placeholder="—" value="${esc(r.done)}" style="width:64px;text-align:center;font-weight:600">
+        <span class="muted">/ <span class="tot">${esc(L.total || "?")}</span></span><span class="muted" id="pc_${r.id}" style="flex:1">${gr.p}</span>
+        <span id="gr_${r.id}" style="min-width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;background:${gr.bg};color:${gr.fg}">${gr.g}</span></div>
+      ${L.group.penalties_enabled ? `<div class="row" style="gap:4px;flex-wrap:wrap">${L.fines.map((f) => { const on = r.fines.includes(f.id); return `<button class="btn small" style="height:30px;border-radius:15px;font-size:12px;background:${on ? "#FEE2E2" : "#fff"};color:${on ? "#991B1B" : "#5F6673"};border:1px solid ${on ? "#FCA5A5" : "#D5D8DE"}" data-a="fine" data-v="${r.id}" data-s="${f.id}">${on ? "✓ " : ""}${esc(fineName(f))}</button>`; }).join("")}</div>` : ""}
+      ${S.ui.tr === r.id ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:8px"><div class="muted">${t("moveTo")}</div>${L.others.map((g) => `<button class="btn ghost small" style="text-align:left" data-a="trTo" data-v="${r.id}" data-s="${g.id}">${esc(g.name)}</button>`).join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+  return `${back}
+    <div class="card">
+      <div class="row between"><button class="btn ghost small" data-a="lmonth" data-v="-1">‹</button><b>${esc(L.group.name)} · ${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="lmonth" data-v="1">›</button></div>
+      <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
+    </div>
+    <div class="card"><b>${Number(L.date.slice(8))} ${MONTHS[S.lang][m - 1]}</b>
+      ${fut ? `<div class="muted">${t("future")}</div>` : `<div class="muted">${t("gradeFor")}</div>
+      <div class="row" style="gap:4px">${kinds.map(([id, lb]) => `<button class="btn small" style="flex:1;background:${L.kind === id ? "#EFF4FF" : "#fff"};color:${L.kind === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="lkind" data-v="${id}">${lb}</button>`).join("")}</div>
+      <label class="f">${t("outOf")}<input id="l_total" inputmode="numeric" value="${esc(L.total)}"></label>`}
+    </div>
+    ${fut ? "" : (L.rows.length ? rows + `<button class="btn" data-a="lessonSave">${t("saveLesson")}</button>` : `<div class="muted">${t("noStudents")}</div>`)}`;
+}
+function teacherFin() {
+  const ms = S.d.tfin; if (!ms) return loading();
+  return ms.map((x) => { const [y, m] = x.month.split("-").map(Number); return `<div class="card">
+    <div class="row between"><b>${MONTHS[S.lang][m - 1]} ${y}</b><b style="font-size:17px">${x.salary == null ? "—" : fmt(x.salary) + " сум"}</b></div>
+    <div class="muted">${esc(x.rule || t("noRule"))}</div>
+    <div class="tiles"><div class="tile" style="background:#F4F5F7"><div class="l">${t("students")}</div><div class="v" style="font-size:18px">${x.students}</div></div>
+    <div class="tile" style="background:#F4F5F7"><div class="l">${t("visits")} / ${t("hours")}</div><div class="v" style="font-size:18px">${x.visits} / ${x.hours}</div></div></div>
+  </div>`; }).join("");
+}
+function teacherCerts() {
+  const sc = S.ui.cscope || "mine";
+  return `<div class="row">${[["mine", t("certMine")], ["students", t("certStudents")]].map(([id, lb]) => `<button class="btn ${sc === id ? "" : "ghost"}" style="flex:1;font-size:13px" data-a="cscope" data-v="${id}">${lb}</button>`).join("")}</div>
+    <div class="card">
+      <input id="c_title" placeholder="${t("certTitle")}">
+      ${sc === "students" ? `<select id="c_student">${(S.d.myst || []).map((x) => `<option value="${x.id}">${esc(x.full_name)}</option>`).join("")}</select>` : ""}
+      <label class="f">${t("file")} (PDF, JPG, PNG)<input id="c_file" type="file" accept=".pdf,image/*" style="padding:8px;height:auto"></label>
+      <button class="btn" data-a="certUpload">${t("upload")}</button>
+    </div>
+    ${!S.d.certs ? loading() : S.d.certs.length ? "" : `<div class="muted">${t("none")}</div>`}
+    ${(S.d.certs || []).map((c) => `<div class="card"><div class="row between"><span class="col" style="gap:2px"><b>${esc(c.title)}</b><span class="muted">${esc(c.person && c.person.full_name)} · ${esc(c.created_at.slice(0, 10))}</span></span>${c.url ? `<a href="${esc(c.url)}" target="_blank">Открыть</a>` : ""}</div></div>`).join("")}`;
+}
+function feedbackView() {
+  const k = S.ui.fbk || "complaint";
+  return `<div class="row" style="gap:4px">${[["complaint", t("fbComplaint")], ["idea", t("fbIdea")], ["review", t("fbReview")]].map(([id, lb]) => `<button class="btn small" style="flex:1;background:${k === id ? "#EFF4FF" : "#fff"};color:${k === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="fbk" data-v="${id}">${lb}</button>`).join("")}</div>
+    <textarea id="fb_text" placeholder="${t("fbText")}" style="height:150px"></textarea>
+    <label class="row" style="font-size:14px"><input id="fb_anon" type="checkbox" style="width:22px;height:22px"> ${t("anon")}</label>
+    <button class="btn ${S.ui.fbSent ? "green" : ""}" data-a="fbSend">${S.ui.fbSent ? t("fbThanks") : t("send")}</button>`;
+}
+
+// ===== Владелец: зарплаты и отзывы =====
+function ownerPay() {
+  const P = S.d.pay; if (!P) return loading();
+  if (!P.teachers.length) return `<div class="muted">${t("none")}</div>`;
+  return P.teachers.map((x) => `<div class="card">
+    <b>${esc(x.full_name)}</b>
+    <div class="kv"><span>${t("payNow")}</span><span>${esc(x.current || "—")}</span></div>
+    ${x.pending.map((r) => `<div class="card yellow-card" style="padding:10px"><div>${esc(r.text)} · с ${esc(r.valid_from)}</div>
+      <div class="muted">${t("payWait")}: ${r.approvals} / ${P.owners}</div>
+      ${r.iApproved ? "" : `<button class="btn green small" data-a="payApprove" data-v="${r.id}">${t("approve")}</button>`}</div>`).join("")}
+    ${S.ui.payT === x.id ? `<div class="row" style="gap:4px">${[["fixed", t("payFixed")], ["hourly", t("payHourly")], ["percent", t("payPercent")]].map(([id, lb]) => `<button class="btn small" style="flex:1;background:${S.ui.payK === id ? "#EFF4FF" : "#fff"};color:${S.ui.payK === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="payK" data-v="${id}">${lb}</button>`).join("")}</div>
+      <div class="row"><input id="py_val" placeholder="${t("payValue")}" inputmode="decimal"><input id="py_from" type="date" value="${tkToday().slice(0, 8)}01"></div>
+      <div class="row"><button class="btn" style="flex:1" data-a="paySet" data-v="${x.id}">${t("save")}</button><button class="btn ghost" data-a="payT" data-v="">${t("cancel")}</button></div>`
+      : `<button class="btn ghost small" data-a="payT" data-v="${x.id}">${t("payChange")}</button>`}
+  </div>`).join("");
+}
+function ownerFb() {
+  const items = S.d.fb; if (!items) return loading();
+  if (!items.length) return `<div class="muted">${t("none")}</div>`;
+  const K = { complaint: [t("fbComplaint"), "#FEE2E2", "#991B1B"], idea: [t("fbIdea"), "#DBEAFE", "#1E40AF"], review: [t("fbReview"), "#DCFCE7", "#166534"] };
+  return items.map((f) => `<div class="card"><div class="row between"><span class="pill" style="background:${K[f.kind][1]};color:${K[f.kind][2]}">${K[f.kind][0]}</span><span class="muted">${f.anonymous ? "аноним" : esc(f.author && f.author.full_name)} · ${esc(f.created_at.slice(0, 10))}</span></div><div style="font-size:14px;white-space:pre-wrap">${esc(f.text)}</div></div>`).join("");
+}
+
 // ---------- Действия ----------
 const ACT = {
   lang: async (v) => { S.lang = v; document.documentElement.lang = v; render(); api("setLang", { lang: v }).catch(() => {}); },
@@ -386,7 +518,7 @@ const ACT = {
   payOk: async (v) => run(async () => { await api("paymentDecide", { id: v, ok: true }); await loadPayments(); render(); }, t("sent")),
   payNo: async (v) => run(async () => { await api("paymentDecide", { id: v, ok: false }); await loadPayments(); render(); }, t("sent")),
   person: async (v) => { S.ui.person = S.ui.person === v ? null : v; render(); },
-  personAdd: async () => run(async () => { await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role: val("pa_role") }); S.ui.add = false; await loadPeople(); render(); }, t("sent")),
+  personAdd: async () => run(async () => { await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role: val("pa_role"), group_ids: [...document.querySelectorAll(".pa_g")].filter((c) => c.checked).map((c) => c.value) }); S.ui.add = false; await loadPeople(); render(); }, t("sent")),
   status: async (v, el) => {
     const s = el.dataset.s;
     if (s === "deleted" && !confirm(t("del") + "?")) return;
@@ -401,6 +533,34 @@ const ACT = {
   memberAdd: async (v) => run(async () => { await api("groupAddMember", { group_id: S.ui.group, student_id: v }); S.d.members = (await api("groupMembers", { id: S.ui.group })).members; S.d.found = (await api("studentSearch", { q: S.d.gq || "" })).students; await loadRefs(); render(); }, t("sent")),
   memberRemove: async (v) => { if (!confirm(t("removeFrom") + "?")) return; await run(async () => { await api("groupRemoveMember", { group_id: S.ui.group, student_id: v }); S.d.members = (await api("groupMembers", { id: S.ui.group })).members; await loadRefs(); render(); }, t("sent")); },
   price: async (v) => { S.ui.price = v; render(); },
+  trOk: async (v) => run(async () => { await api("transferDecide", { id: v, ok: true }); await loadAdminHome(); render(); }, t("sent")),
+  trNo: async (v) => run(async () => { await api("transferDecide", { id: v, ok: false }); await loadAdminHome(); render(); }, t("sent")),
+  teacherGroups: async (v) => run(async () => { const ids = [...document.querySelectorAll(".tg_" + v)].filter((c) => c.checked).map((c) => c.value); await api("teacherSetGroups", { teacher_id: v, group_ids: ids }); await Promise.all([loadPeople(), loadRefs()]); render(); }, t("sent")),
+  tgOpen: async (v) => { S.ui.tgroup = v; S.d.lesson = null; render(); await run(async () => { await loadLesson(v, tkToday()); render(); }); },
+  tgBack: async () => { S.ui.tgroup = null; S.d.lesson = null; render(); },
+  lday: async (v) => run(async () => { await loadLesson(S.ui.tgroup, v); S.keepScroll = true; render(); }),
+  lmonth: async (v) => { const [y, m] = S.d.lesson.date.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + Number(v), 1)).toISOString().slice(0, 10); await run(async () => { await loadLesson(S.ui.tgroup, d > tkToday() ? tkToday() : d); render(); }); },
+  lkind: async (v) => { S.d.lesson.kind = v; S.keepScroll = true; render(); },
+  att: async (v, el) => { const r = S.d.lesson.rows.find((x) => x.id === v); r.att = r.att === el.dataset.s ? null : el.dataset.s; S.keepScroll = true; render(); },
+  fine: async (v, el) => { const r = S.d.lesson.rows.find((x) => x.id === v); const f = el.dataset.s; r.fines = r.fines.includes(f) ? r.fines.filter((x) => x !== f) : r.fines.concat(f); S.keepScroll = true; render(); },
+  trOpen: async (v) => { S.ui.tr = S.ui.tr === v ? null : v; S.keepScroll = true; render(); },
+  trTo: async (v, el) => run(async () => { await api("transferRequest", { student_id: v, from_group: S.ui.tgroup, to_group: el.dataset.s }); S.ui.tr = null; S.keepScroll = true; render(); }, t("sent")),
+  lessonSave: async (v, el) => { el.disabled = true; await run(async () => { const L = S.d.lesson; await api("lessonSave", { group_id: S.ui.tgroup, date: L.date, grade_kind: L.kind, grade_total: L.total, rows: L.rows }); await loadLesson(S.ui.tgroup, L.date); S.keepScroll = true; render(); }, t("sent")); el.disabled = false; },
+  cscope: async (v) => { S.ui.cscope = v; S.d.certs = null; render(); await run(async () => { await loadCerts(); render(); }); },
+  certUpload: async (v, el) => {
+    const f = document.getElementById("c_file").files[0];
+    if (!f) return toast(t("file") + "?", true);
+    el.disabled = true;
+    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+    await run(async () => { await api("certUpload", { scope: S.ui.cscope || "mine", title: val("c_title"), student_id: val("c_student"), filename: f.name, data }); await loadCerts(); render(); }, t("sent"));
+    el.disabled = false;
+  },
+  fbk: async (v) => { S.ui.fbk = v; S.ui.fbSent = false; const txt = val("fb_text"); render(); document.getElementById("fb_text").value = txt; },
+  fbSend: async (v, el) => { if (S.ui.fbSent) return; await run(async () => { await api("feedbackSend", { kind: S.ui.fbk || "complaint", text: val("fb_text"), anonymous: document.getElementById("fb_anon").checked }); S.ui.fbSent = true; render(); }); },
+  payT: async (v) => { S.ui.payT = v || null; S.ui.payK = "fixed"; render(); },
+  payK: async (v) => { S.ui.payK = v; const a = val("py_val"), b = val("py_from"); render(); document.getElementById("py_val").value = a; document.getElementById("py_from").value = b; },
+  paySet: async (v) => run(async () => { await api("ownerPaySet", { teacher_id: v, kind: S.ui.payK, value: val("py_val"), valid_from: val("py_from") }); S.ui.payT = null; S.d.pay = await api("ownerPay"); render(); }, t("sent")),
+  payApprove: async (v) => run(async () => { await api("ownerPayApprove", { id: v }); S.d.pay = await api("ownerPay"); render(); }, t("sent")),
   formatPrice: async (v) => run(async () => { await api("formatPrice", { format_id: v, amount: val("pr_amount"), valid_from: val("pr_from") }); S.ui.price = null; await loadRefs(); render(); }, t("sent")),
   formatAdd: async () => run(async () => { await api("formatAdd", { name: val("nf_name") }); await loadRefs(); render(); }, t("sent")),
   courseAdd: async () => run(async () => { await api("courseAdd", { name: val("nc_name") }); await loadRefs(); render(); }, t("sent")),
@@ -417,6 +577,22 @@ document.addEventListener("click", (e) => {
   if (fn) fn(el.dataset.v, el);
 });
 let searchTimer;
+document.addEventListener("input", (e) => {
+  const L = S.d.lesson; if (!L) return;
+  if (e.target.id === "l_total") {
+    L.total = e.target.value.replace(/\D/g, ""); e.target.value = L.total;
+    document.querySelectorAll(".tot").forEach((x) => (x.textContent = L.total || "?"));
+    L.rows.forEach(paintGrade);
+  } else if (e.target.classList.contains("done")) {
+    const r = L.rows.find((x) => x.id === e.target.dataset.id);
+    r.done = e.target.value.replace(/\D/g, ""); e.target.value = r.done; paintGrade(r);
+  }
+});
+function paintGrade(r) {
+  const g = gradeOf(r.done, S.d.lesson.total), el = document.getElementById("gr_" + r.id), pc = document.getElementById("pc_" + r.id);
+  if (el) { el.textContent = g.g; el.style.background = g.bg; el.style.color = g.fg; }
+  if (pc) pc.textContent = g.p;
+}
 let gqTimer;
 document.addEventListener("input", (e) => {
   if (e.target.id !== "gq") return;
