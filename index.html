@@ -1218,7 +1218,9 @@ Object.assign(ACT, {
     const files = []; for (const f of fs) files.push(await fileB64(f));
     await run(async () => { await api("sHwUpload", { number: Number(S.ui.hwTopic), files }); S.d.HT = await api("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
   spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await api("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
-  spWatch: async (v) => run(async () => { await api("sVideoSend", { student_id: sid(), topic_id: v }); toast(sp("videoSent")); }),
+  spWatch: async (v) => run(async () => { const r = await api("sVideoSend", { student_id: sid(), topic_id: v });
+    toast(r.mode === "again" ? "Видео уже в чате с ботом — бот показал, где оно" : r.mode === "updated" ? "Методист обновил видео — отправлена новая версия" : sp("videoSent"));
+    if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 1200); }),
   spAny: async () => { S.ui.anyTime = !S.ui.anyTime; const a = val("ob_first"), b = val("ob_patr"); render(); document.getElementById("ob_first").value = a; document.getElementById("ob_patr").value = b; },
   spOnboard: async () => run(async () => { const fn = val("ob_first").trim(); await api("parentOnboard", { first_name: val("ob_first"), patronymic: val("ob_patr"), call_time: val("ob_time"), any_time: !!S.ui.anyTime }); S.me.first_name = fn; await loadSMe(); if (!S.d.me4.absences.length) await loadHome(); render(); }),
   spAbsence: async () => run(async () => { const a = S.d.me4.absences[0]; await api("absenceReason", { lesson_id: a.lesson_id, student_id: a.student_id, reason: val("abs_text") }); await loadSMe(); if (!S.d.me4.absences.length) await loadHome(); render(); }, t("sent")),
