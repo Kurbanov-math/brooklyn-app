@@ -73,7 +73,7 @@ if (tg) { tg.ready(); tg.expand(); }
 // ---------- Тексты на трёх языках ----------
 const I18N = {
   ru: {
-    owner: "Владелец", admin: "Админ", teacher: "Учитель", student: "Ученик", parent: "Родитель", support: "Саппорт",
+    owner: "Владелец", admin: "Админ", teacher: "Учитель", student: "Ученик", parent: "Родитель", support: "Саппорт", methodist: "Методист",
     navOwner: ["Главная", "Финансы", "Зарплаты", "Отзывы"], navTeacher: ["Группы", "Финансы", "Сертификаты", "Связь"], navAdmin: ["Главная", "Оплаты", "Люди", "Группы", "Настройки"],
     students: "Ученики", staff: "Персонал", revenueMonth: "Выручка за месяц", owners: "Владельцы", addOwner: "Добавить владельца",
     revenue: "Выручка", expenses: "Расходы", net: "Чистый доход", mine: "Мой чистый доход",
@@ -98,7 +98,7 @@ const I18N = {
     lessonsIn: "уроков", journal: "Журнал", hwShort: "ДЗ", total: "Итого", pastPeriods: "Все периоды", ratingRule: "ДЗ = ДЗ-1×2 + (ДЗ-2 − ДЗ-1), АКТ = оценка, Тест = верные×5. Штрафы не учитываются.",
   },
   uz: {
-    owner: "Egasi", admin: "Admin", teacher: "O‘qituvchi", student: "O‘quvchi", parent: "Ota-ona", support: "Yordam",
+    owner: "Egasi", admin: "Admin", teacher: "O‘qituvchi", student: "O‘quvchi", parent: "Ota-ona", support: "Yordam", methodist: "Metodist",
     navOwner: ["Asosiy", "Moliya", "Maoshlar", "Fikrlar"], navTeacher: ["Guruhlar", "Moliya", "Sertifikatlar", "Aloqa"], navAdmin: ["Asosiy", "To‘lovlar", "Odamlar", "Guruhlar", "Sozlamalar"],
     students: "O‘quvchilar", staff: "Xodimlar", revenueMonth: "Oylik tushum", owners: "Egalar", addOwner: "Ega qo‘shish",
     revenue: "Tushum", expenses: "Xarajatlar", net: "Sof daromad", mine: "Mening sof daromadim",
@@ -114,7 +114,7 @@ const I18N = {
     waitOwners: "Boshqa egalarning tasdig‘i kutilmoqda", approve: "Tasdiqlash", share: "Ulush, %", sent: "Tayyor", members: "Guruh o‘quvchilari", addStudent: "Guruhga o‘quvchi qo‘shish", removeFrom: "Chiqarish", attIn: "Keldi", rating: "Reyting", startPeriod: "Davrni boshlash", endPeriod: "Davrni yakunlash", journal: "Jurnal", total: "Jami", legend: "Davomat: k — keldi, y — kelmadi, o — onlayn. UV-1 — darsgacha, UV-2 — dars boshlangandan keyin. UV va AKT: 17/20 kasr yoki 0–5 baho. Test: 0–30. Ism ustiga bosing — jarimalar va ko‘chirish.", attShort: "D", testShort: "Test", attOut: "Kelmadi", attOnline: "Onlayn", transfer: "Ko‘chirish", saveLesson: "Darsni saqlash", send: "Yuborish", fbComplaint: "Shikoyat", fbIdea: "Taklif", fbReview: "Fikr", salary: "Maosh",
   },
   en: {
-    owner: "Owner", admin: "Admin", teacher: "Teacher", student: "Student", parent: "Parent", support: "Support",
+    owner: "Owner", admin: "Admin", teacher: "Teacher", student: "Student", parent: "Parent", support: "Support", methodist: "Methodist",
     navOwner: ["Home", "Finance", "Salaries", "Feedback"], navTeacher: ["Groups", "Pay", "Certificates", "Feedback"], navAdmin: ["Home", "Payments", "People", "Groups", "Settings"],
     students: "Students", staff: "Staff", revenueMonth: "Revenue this month", owners: "Owners", addOwner: "Add owner",
     revenue: "Revenue", expenses: "Expenses", net: "Net income", mine: "My net income",
@@ -162,7 +162,7 @@ function views() {
   const v = [];
   if (S.roles.includes("owner")) v.push("owner", "admin");
   else if (S.roles.includes("admin")) v.push("admin");
-  for (const r of ["teacher", "support", "parent", "student"]) if (S.roles.includes(r)) v.push(r);
+  for (const r of ["teacher", "methodist", "support", "parent", "student"]) if (S.roles.includes(r)) v.push(r);
   return v;
 }
 const LOADERS = {
@@ -189,7 +189,7 @@ function render() {
   const app = document.getElementById("app");
   if (S.fatal) { app.innerHTML = `<div class="center"><div class="name">Brooklyn Academy</div><div class="muted">${esc(S.fatal)}</div></div>`; return; }
   const vs = views();
-  const navs = { owner: O4NAV[S.lang] || O4NAV.ru, admin: A4NAV[S.lang] || A4NAV.ru, teacher: t("navTeacher"), student: sp("navStudent"), parent: sp("navParent") };
+  const navs = { owner: O4NAV[S.lang] || O4NAV.ru, admin: A4NAV[S.lang] || A4NAV.ru, teacher: t("navTeacher"), student: sp("navStudent"), methodist: M4NAV[S.lang] || M4NAV.ru, parent: sp("navParent") };
   const oldMain = document.querySelector(".main"); const scroll = oldMain ? oldMain.scrollTop : 0;
   const gated = S.view === "parent" && S.d.me4 && (S.d.me4.needOnboard || S.d.me4.absences.length);
   const nav = gated ? [] : (navs[S.view] || []);
@@ -210,6 +210,7 @@ function body() {
   if (S.view === "owner") return [o4Home, o4Fin, o4Sal, o4Block, ownerFb, o4Log][S.tab]();
   if (S.view === "teacher") return [teacherGroups, teacherFin, teacherCerts, teacherLink][S.tab]();
   if (S.view === "admin") return [a4Home, a4Users, a4Sal, a4Groups, ownerFb][S.tab]();
+  if (S.view === "methodist") return [m4Home, m4Videos, m4Answers][S.tab]();
   if (S.view === "student") return [spHome, spHw, spAnswers, spVideos, feedbackView][S.tab]();
   if (S.view === "parent") { if (!S.d.me4) return loading(); if (S.d.me4.needOnboard || S.d.me4.absences.length) return gateView(); return [spHome, parentMoney, feedbackView][S.tab](); }
   return `<div class="center"><div class="name">${esc(t(S.view))}</div><div class="muted">${esc(t("soon"))}</div></div>`;
@@ -1503,7 +1504,7 @@ const APPR4 = { staff: ["Сотрудник", "#DBEAFE", "#1E40AF"], price: ["Ц
 const LOG4 = {
   person_add: "Добавил пользователя", person_frozen: "Заморозил пользователя", person_active: "Разморозил пользователя", person_deleted: "Удалил пользователя",
   reg_approve: "Подтвердил заявку", reg_reject: "Отклонил заявку", payment_upload: "Отправил оплату", payment_confirm: "Подтвердил оплату", payment_reject: "Отклонил оплату",
-  expense_add: "Добавил расход", salary_given: "Выдал зарплату", salary_proposed: "Предложил выдать зарплату", approval_salary: "Выдача зарплаты одобрена", salary_received: "Подтвердил получение зарплаты", staff_proposed: "Предложил сотрудника",
+  expense_add: "Добавил расход", salary_given: "Выдал зарплату", salary_proposed: "Предложил выдать зарплату", video_upload: "Загрузил видео", answers_upload: "Загрузил ответы", channel_connected: "Подключил канал для видео", approval_salary: "Выдача зарплаты одобрена", salary_received: "Подтвердил получение зарплаты", staff_proposed: "Предложил сотрудника",
   approval_staff_add: "Сотрудник одобрен", approval_price: "Цена одобрена", pay_rule_approved: "Зарплата одобрена", owner_added: "Добавлен владелец",
   vote_yes: "Одобрил", vote_no: "Отклонил", format_add: "Добавил вид занятий", subject_add: "Добавил предмет", group_delete: "Удалил группу",
   hw_upload: "Сдал ДЗ", absence_reason: "Указал причину пропуска", requisites_sent: "Отправил реквизиты", teacher_groups: "Изменил группы учителя",
@@ -1659,6 +1660,99 @@ document.addEventListener("input", (e) => {
   S.d[id] = e.target.value; clearTimeout(o4Timer);
   o4Timer = setTimeout(async () => { await run(async () => { await (id === "osq" ? loadO4Staff() : loadO4Block()); const pos = e.target.selectionStart; render(); const i = document.getElementById(id); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); }, 350);
 });
+
+// ======================================================================
+// v4: МЕТОДИСТ
+// ======================================================================
+const M4NAV = { ru: ["Главная", "Видео", "Ответы"], uz: ["Asosiy", "Video", "Javoblar"], en: ["Home", "Videos", "Answers"] };
+const okBtn = (on) => on ? "background:#DCFCE7;color:#166534;border:1.5px solid #86EFAC" : "background:#FEE2E2;color:#991B1B;border:1.5px solid #FCA5A5";
+
+async function loadM4Home() { S.d.MH = await api("mHome"); if (!S.d.msub && S.d.MH.subjects.length) S.d.msub = S.d.MH.subjects[0].id; }
+async function loadM4Topics() { if (!S.d.MH) await loadM4Home(); S.d.MT = S.d.msub ? await api("mTopics", { subject_id: S.d.msub }) : { topics: [] }; }
+
+function m4SubjChips() {
+  const subs = (S.d.MH && S.d.MH.subjects) || [];
+  if (subs.length < 2) return "";
+  return `<div class="row" style="gap:6px;flex-wrap:wrap">${subs.map((x) => `<button class="btn small ${S.d.msub === x.id ? "" : "ghost"}" data-a="m4Sub" data-v="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
+}
+
+function m4Home() {
+  const H = S.d.MH; if (!H) return loading();
+  const sal = H.mySal && H.mySal.length ? H.mySal.map((p) => `<div class="card yellow-card"><b style="color:#92400E">Вам выдали ${fmt(p.amount)} сум</b><button class="btn green" data-a="m4SalOk" data-v="${p.id}">Получил</button></div>`).join("") : "";
+  const ch = H.channel ? "" : `<div class="card red-card"><b style="color:#991B1B">Закрытый канал для видео не подключён</b>
+      <div style="font-size:14px">1. В Telegram создайте канал: ✏️ → «Создать канал» → тип «Частный».<br>2. В канале: Управление каналом → Администраторы → Добавить → найдите бота <b>@brooklyn_academy_uz_bot</b> → Готово.<br>3. Бот напишет вам «Канал подключён». Обновите эту страницу.</div>
+      <button class="btn ghost small" data-a="m4Reload">Обновить</button></div>`;
+  if (!H.subjects.length) return sal + ch + `<div class="muted">У вас пока нет предметов. Их назначает администратор.</div>`;
+  return sal + ch + `<div class="muted">Зелёная кнопка — материал к последней теме группы загружен, красная — нет.</div>` + H.subjects.map((sb) => `<div class="h">${esc(sb.name)}</div>
+    ${sb.groups.length ? sb.groups.map((g) => `<div class="card">
+      <div class="row between"><b style="font-size:16px">${esc(g.name)}</b><span class="muted">${esc(g.schedule || "")}</span></div>
+      <div style="font-size:14px">${g.last ? `Последняя тема: <b>№${g.last}</b>${g.title ? " " + esc(g.title) : ""}` : `<span class="muted">Учитель ещё не указал тему</span>`}</div>
+      ${g.last ? `<div class="row"><button class="btn small" style="flex:1;${okBtn(g.video)}" data-a="m4Go" data-v="1" data-s="${sb.id}" data-n="${g.last}">Видео ${g.video ? "✓" : "✗"}</button><button class="btn small" style="flex:1;${okBtn(g.answers)}" data-a="m4Go" data-v="2" data-s="${sb.id}" data-n="${g.last}">Ответы ${g.answers ? "✓" : "✗"}</button></div>` : ""}
+    </div>`).join("") : `<div class="muted">Групп по этому предмету нет</div>`}`).join("");
+}
+
+function m4Filter(list) {
+  const q = (S.ui.mq || "").trim().toLowerCase();
+  return list.filter((x) => !q || String(x.number) === q || (x.title || "").toLowerCase().includes(q));
+}
+function m4Form(kind) {
+  const f = S.ui.mform; if (!f || f.kind !== kind) return "";
+  return `<div class="card" style="border:1.5px solid #2563EB">
+    <b>${kind === "video" ? (f.redo ? "Перезапись видео" : "Загрузить видео") : (f.redo ? "Перезапись ответов" : "Загрузить ответы")}</b>
+    <div class="row"><input id="mf_num" style="width:90px" placeholder="№" inputmode="numeric" value="${esc(f.number || "")}"><input id="mf_title" placeholder="Название темы" value="${esc(f.title || "")}"></div>
+    ${kind === "answers" ? `<label class="btn dash" style="display:flex;align-items:center;justify-content:center">+ Выбрать фото ответов<input id="mf_files" type="file" accept="image/*" multiple style="display:none"></label><div class="muted" id="mf_count">Выбрано фото: 0</div>${f.redo ? `<div class="muted" style="color:#B91C1C">Старые фото этой темы будут заменены новыми.</div>` : ""}`
+      : `<div class="muted">После нажатия бот напишет вам в чат. Отправьте ему видео одним сообщением в течение 30 минут.${f.redo ? " Старое видео будет заменено." : ""}</div>`}
+    <div class="row"><button class="btn" style="flex:1" data-a="${kind === "video" ? "m4VReq" : "m4ASave"}">${kind === "video" ? "Готово — отправлю видео боту" : "Сохранить"}</button><button class="btn ghost" data-a="m4Form" data-v="">Отмена</button></div></div>`;
+}
+function m4Videos() {
+  const T = S.d.MT; if (!T) return loading();
+  if (S.d.MH && !S.d.MH.channel) return m4Home();
+  const list = m4Filter(T.topics);
+  const wait = T.waiting ? T.topics.find((x) => x.id === T.waiting) : null;
+  return `${m4SubjChips()}
+    ${wait ? `<div class="card yellow-card"><b style="color:#92400E">Бот ждёт видео для темы №${wait.number}</b><div style="font-size:14px">Откройте чат с ботом и отправьте видео. Потом нажмите «Обновить».</div><button class="btn ghost small" data-a="m4Reload">Обновить</button></div>` : ""}
+    ${S.ui.mform ? m4Form("video") : `<button class="btn dash" data-a="m4Form" data-v="video">+ Загрузить видео</button>`}
+    <input id="m4q" placeholder="Поиск по номеру или названию" value="${esc(S.ui.mq || "")}">
+    ${list.length ? list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:10px">
+      <span class="col" style="flex:1;gap:2px"><b>№${x.number} · ${esc(x.title)}</b><span class="muted">${x.video ? `загрузил: ${esc(x.by || "—")}` : `<span class="bad">видео нет</span>`}</span></span>
+      ${x.video ? `<button class="btn small ghost" data-a="m4VView" data-v="${x.id}">Смотреть</button>` : ""}
+      <button class="btn small ${x.video ? "ghost" : ""}" data-a="m4Form" data-v="video" data-n="${x.number}" data-t="${esc(x.title)}" data-r="${x.video ? 1 : ""}">${x.video ? "Перезапись" : "Загрузить"}</button></div>`).join("") : `<div class="muted">Тем пока нет</div>`}`;
+}
+function m4Answers() {
+  if (S.ui.mview) { const A = S.d.MA, bk = `<button class="btn ghost small" style="align-self:flex-start" data-a="m4AView" data-v="">‹ Темы</button>`; if (!A) return bk + loading();
+    return `${bk}<b style="font-size:16px">№${A.number} · ${esc(A.title)}</b>` + A.images.map((u) => u ? `<img src="${esc(u)}" style="width:100%;border-radius:10px;border:1px solid #E3E5E9">` : "").join(""); }
+  const T = S.d.MT; if (!T) return loading();
+  const list = m4Filter(T.topics);
+  return `${m4SubjChips()}
+    ${S.ui.mform ? m4Form("answers") : `<button class="btn dash" data-a="m4Form" data-v="answers">+ Загрузить ответы</button>`}
+    <input id="m4q" placeholder="Поиск по номеру или названию" value="${esc(S.ui.mq || "")}">
+    ${list.length ? list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:10px">
+      <span class="col" style="flex:1;gap:2px"><b>№${x.number} · ${esc(x.title)}</b><span class="muted">${x.answers ? `${x.answers} стр.` : `<span class="bad">ответов нет</span>`}</span></span>
+      ${x.answers ? `<button class="btn small ghost" data-a="m4AView" data-v="${x.id}">Смотреть</button>` : ""}
+      <button class="btn small ${x.answers ? "ghost" : ""}" data-a="m4Form" data-v="answers" data-n="${x.number}" data-t="${esc(x.title)}" data-r="${x.answers ? 1 : ""}">${x.answers ? "Перезапись" : "Загрузить"}</button></div>`).join("") : `<div class="muted">Тем пока нет</div>`}`;
+}
+
+LOADERS.methodist = [() => loadM4Home(), () => loadM4Topics(), () => loadM4Topics()];
+
+Object.assign(ACT, {
+  m4Reload: async () => run(async () => { await loadM4Home(); if (S.tab) await loadM4Topics(); render(); }),
+  m4SalOk: async (v) => run(async () => { await api("tSalaryOk", { id: v }); await loadM4Home(); render(); }, t("sent")),
+  m4Sub: async (v) => { S.d.msub = v; S.d.MT = null; S.ui.mform = null; render(); await run(async () => { await loadM4Topics(); render(); }); },
+  m4Go: async (v, el) => { S.d.msub = el.dataset.s; await openTab(Number(v)); const tp = (S.d.MT.topics || []).find((x) => x.number === Number(el.dataset.n));
+    S.ui.mform = { kind: v === "1" ? "video" : "answers", number: el.dataset.n, title: tp ? tp.title : "", redo: tp ? (v === "1" ? tp.video : tp.answers > 0) : false }; render(); },
+  m4Form: async (v, el) => { S.ui.mform = v ? { kind: v, number: el.dataset.n || "", title: el.dataset.t || "", redo: !!el.dataset.r } : null; render(); },
+  m4VReq: async (v, el) => { el.disabled = true; await run(async () => { await api("mVideoRequest", { subject_id: S.d.msub, number: val("mf_num"), title: val("mf_title") }); S.ui.mform = null; await loadM4Topics(); render(); toast("Бот написал вам — отправьте ему видео"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 900); }); el.disabled = false; },
+  m4VView: async (v) => run(async () => { await api("mVideoView", { topic_id: v }); }, "Видео отправлено вам в чат с ботом"),
+  m4ASave: async (v, el) => { const fs = [...(document.getElementById("mf_files").files || [])]; if (!fs.length) return toast("Выберите фото ответов", true);
+    el.disabled = true; const files = []; for (const f of fs) files.push(await fileB64(f));
+    await run(async () => { await api("mAnswersSave", { subject_id: S.d.msub, number: val("mf_num"), title: val("mf_title"), files }); S.ui.mform = null; await loadM4Topics(); render(); }, "Ответы сохранены"); el.disabled = false; },
+  m4AView: async (v) => { S.ui.mview = v || null; S.d.MA = null; render(); if (v) await run(async () => { S.d.MA = await api("mAnswers", { topic_id: v }); render(); }); },
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "m4q") return;
+  S.ui.mq = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById("m4q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "mf_files") { const el = document.getElementById("mf_count"); if (el) el.textContent = "Выбрано фото: " + e.target.files.length; } });
 
 // ---------- Запуск ----------
 (async function start() {
