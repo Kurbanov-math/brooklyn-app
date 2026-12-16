@@ -177,7 +177,7 @@ async function openTab(i) {
 }
 async function loadOwnerHome() { S.d.owner = await api("ownerHome"); }
 async function loadFinance() { S.d.fin = await api("ownerFinance", { month: S.d.month || tkToday().slice(0, 7) }); S.d.month = S.d.fin.month; if (!S.d.selDay) S.d.selDay = tkToday(); }
-async function loadAdminHome() { const [h, r] = await Promise.all([api("adminHome"), api("refs")]); S.d.admin = h; S.d.refs = r; }
+async function loadAdminHome() { const [h, r, q] = await Promise.all([api("adminHome"), api("refs"), api("reqList").catch(() => ({ items: [] }))]); S.d.admin = h; S.d.refs = r; S.d.reqs = q.items; }
 async function loadPayments() { S.d.pays = await api("payments"); }
 async function loadPeople() { S.d.people = (await api("people", { q: S.d.q || "" })).people; }
 async function loadRefs() { S.d.refs = await api("refs"); }
@@ -189,9 +189,10 @@ function render() {
   const app = document.getElementById("app");
   if (S.fatal) { app.innerHTML = `<div class="center"><div class="name">Brooklyn Academy</div><div class="muted">${esc(S.fatal)}</div></div>`; return; }
   const vs = views();
-  const navs = { owner: t("navOwner"), admin: t("navAdmin"), teacher: t("navTeacher") };
+  const navs = { owner: t("navOwner"), admin: t("navAdmin"), teacher: t("navTeacher"), student: sp("navStudent"), parent: sp("navParent") };
   const oldMain = document.querySelector(".main"); const scroll = oldMain ? oldMain.scrollTop : 0;
-  const nav = navs[S.view] || [];
+  const gated = S.view === "parent" && S.d.me4 && (S.d.me4.needOnboard || S.d.me4.absences.length);
+  const nav = gated ? [] : (navs[S.view] || []);
   app.innerHTML = `
     <div class="head">
       <div class="row between">
@@ -209,6 +210,8 @@ function body() {
   if (S.view === "owner") return [ownerHome, ownerFinance, ownerPay, ownerFb][S.tab]();
   if (S.view === "teacher") return [teacherGroups, teacherFin, teacherCerts, teacherLink][S.tab]();
   if (S.view === "admin") return [adminHome, adminPays, adminPeople, adminGroups, adminSettings][S.tab]();
+  if (S.view === "student") return [spHome, spHw, spAnswers, spVideos, feedbackView][S.tab]();
+  if (S.view === "parent") { if (!S.d.me4) return loading(); if (S.d.me4.needOnboard || S.d.me4.absences.length) return gateView(); return [spHome, parentMoney, feedbackView][S.tab](); }
   return `<div class="center"><div class="name">${esc(t(S.view))}</div><div class="muted">${esc(t("soon"))}</div></div>`;
 }
 const loading = () => `<div class="muted" style="padding:20px;text-align:center">…</div>`;
@@ -282,6 +285,10 @@ function adminHome() {
     ${h.transfers && h.transfers.length ? `<div class="h">${t("transfers")}</div>${h.transfers.map((x) => `<div class="card yellow-card">
       <b>${esc(x.student && x.student.full_name)}</b><div class="muted">${esc(x.fromg && x.fromg.name)} → ${esc(x.tog && x.tog.name)} · ${esc(x.by && x.by.full_name)}</div>
       <div class="row"><button class="btn green" style="flex:1" data-a="trOk" data-v="${x.id}">${t("confirm")}</button><button class="btn red" data-a="trNo" data-v="${x.id}">${t("reject")}</button></div></div>`).join("")}` : ""}
+    ${(S.d.reqs || []).length ? `<div class="h">Запросы реквизитов</div>${S.d.reqs.map((x) => `<div class="card yellow-card">
+      <b>${esc(x.student && x.student.full_name)}</b><div class="muted">${esc(x.requester && x.requester.full_name)} · ${esc(x.created_at.slice(0, 16).replace("T", " "))}</div>
+      <textarea id="rq_${x.id}" placeholder="Номер карты и владелец карты, например: 8600 1234 5678 9012 — Курбанов С." style="height:70px"></textarea>
+      <button class="btn" data-a="reqReply" data-v="${x.id}">Отправить реквизиты</button></div>`).join("")}` : ""}
     <div class="h">${t("regs")}</div>
     <div class="muted" style="padding:0 2px">${h.regs.length ? t("regHint") : t("noRegs")}</div>
     ${h.regs.map((g) => `<div class="card">
@@ -569,7 +576,8 @@ function ratingView() {
 // ---------- Действия ----------
 const ACT = {
   lang: async (v) => { S.lang = v; document.documentElement.lang = v; render(); api("setLang", { lang: v }).catch(() => {}); },
-  view: async (v) => { S.view = v; await openTab(0); },
+  view: async (v) => { S.view = v; S.d.H = null; S.d.P = null; await openTab(0); },
+  reqReply: async (v) => run(async () => { await api("reqReply", { id: v, text: val("rq_" + v) }); await loadAdminHome(); render(); }, t("sent")),
   tab: async (v) => openTab(Number(v)),
   ui: async (v) => { S.ui[v] = !S.ui[v]; if (v === "group") S.ui.group = null; if (v === "price") S.ui.price = null; render(); },
   pick: async (v) => { S.ui.pick = v; render(); },
@@ -962,6 +970,263 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "rc_total" && S.ui.rc) { S.keepScroll = true; render(); }
   if (e.target.id === "tt_date" && S.d.L) run(async () => { S.d.T = await api("tTest", { group_id: S.d.L.group.id, date: e.target.value }); render(); });
 });
+
+
+// ======================================================================
+// v4: УЧЕНИК И РОДИТЕЛЬ
+// ======================================================================
+const SP = {
+  ru: { navStudent: ["Главная", "ДЗ", "Ответы", "Видео", "Связь"], navParent: ["Главная", "Финансы", "Связь"],
+    rating: "Рейтинг в группе", balance: "Баланс", myFines: "Мои штрафы", childFines: "Штрафы вашего ребёнка", bank: "Банк группы", period: "период", going: "идёт", noPeriod: "период не задан",
+    debt: "долг — оплатите", low: "скоро нужно оплатить", okBal: "всё оплачено", journal: "Журнал", notes: "Уведомления", home: "Главная",
+    att: "Посещение", topic: "Тема", test: "Тест", fine: "Штраф", none: "нет", noLesson: "Урока нет", lessonAt: (t) => `Урок в ${t}`,
+    present: "Был", absent: "Не был", online: "Был онлайн", pts: "б.", you: "(вы)", yourChild: "(ваш ребёнок)",
+    pay: "Оплатить", reqBtn: "Запросить реквизиты", reqHint: "Сначала запросите реквизиты — администратор пришлёт номер карты для перевода.", reqWait: "Запрос отправлен. Реквизиты придут сюда и сообщением в боте.",
+    details: "Реквизиты от администратора", amount: "Сумма, сум", shot: "Скриншот оплаты", sendCheck: "Отправить на проверку", again: "Запросить реквизиты заново",
+    onCheck: "На проверке", confirmed: "Подтверждено", rejected: "Отклонено", history: "История оплат", firstLesson: "Дата первого занятия", perMonth: "за месяц",
+    hwPick: "Выберите тему, чтобы сдать ДЗ или посмотреть проверку", hwNew: "Сдать", hwWait: "Ждёт проверки", hwChecked: "Проверено", topics: "Темы", noTopics: "Пока нет пройденных тем",
+    addPhotos: "Добавить фото", photosN: (n) => `Выбрано фото: ${n}`, legend: "✓✓ — решено до урока · ✓ — после начала урока · ✗ — неверно", redo: "Перерешать", nothing: "нечего, всё верно",
+    redoHint: "Перерешайте задачи с ✗ и отправьте снова:", lessonStart: (t) => `Начало урока: ${t}. До него — ДЗ-1, после — ДЗ-2.`,
+    search: "Поиск по номеру или названию темы", openTill: (n) => `Открыто до темы №${n} включительно`, noAnswers: "Ответов пока нет", noVideos: "Видео пока нет",
+    watch: "Смотреть", locked: "Откроется после урока", videoSent: "Видео отправлено вам в чат с ботом",
+    welcome: "Добро пожаловать!", welcomeHint: "Это первый вход. Заполните данные — их увидит администратор центра.", firstName: "Имя *", patronymic: "Отчество (желательно)",
+    callTime: "Удобное время для звонков от центра *", callPh: "Например: после 18:00", anyTime: "В любое время", saveGo: "Сохранить и продолжить",
+    absTitle: (n) => `${n} не был(а) на уроке`, absHint: (d, g) => `${d} · ${g}. Чтобы продолжить, напишите причину пропуска.`, absPh: "Причина: болел, семейные обстоятельства…", absSend: "Отправить и войти",
+    notInGroup: "Ученик пока не добавлен в группу" },
+  uz: { navStudent: ["Asosiy", "Uy vazifa", "Javoblar", "Video", "Aloqa"], navParent: ["Asosiy", "Moliya", "Aloqa"],
+    rating: "Guruhdagi reyting", balance: "Balans", myFines: "Jarimalarim", childFines: "Farzandingiz jarimalari", bank: "Guruh banki", period: "davr", going: "davom etmoqda", noPeriod: "davr belgilanmagan",
+    debt: "qarz — to‘lang", low: "tez orada to‘lash kerak", okBal: "to‘langan", journal: "Jurnal", notes: "Bildirishnomalar", home: "Asosiy",
+    att: "Davomat", topic: "Mavzu", test: "Test", fine: "Jarima", none: "yo‘q", noLesson: "Dars yo‘q", lessonAt: (t) => `Dars ${t} da`,
+    present: "Keldi", absent: "Kelmadi", online: "Onlayn", pts: "b.", you: "(siz)", yourChild: "(farzandingiz)",
+    pay: "To‘lash", reqBtn: "Rekvizitlarni so‘rash", reqHint: "Avval rekvizitlarni so‘rang — administrator karta raqamini yuboradi.", reqWait: "So‘rov yuborildi. Rekvizitlar shu yerga keladi.",
+    details: "Administrator rekvizitlari", amount: "Summa, so‘m", shot: "To‘lov skrinshoti", sendCheck: "Tekshiruvga yuborish", again: "Qayta so‘rash",
+    onCheck: "Tekshirilmoqda", confirmed: "Tasdiqlandi", rejected: "Rad etildi", history: "To‘lovlar tarixi", firstLesson: "Birinchi dars sanasi", perMonth: "oyiga",
+    hwPick: "Mavzuni tanlang", hwNew: "Topshirish", hwWait: "Tekshirilmoqda", hwChecked: "Tekshirildi", topics: "Mavzular", noTopics: "Hali o‘tilgan mavzu yo‘q",
+    addPhotos: "Rasm qo‘shish", photosN: (n) => `Tanlangan: ${n}`, legend: "✓✓ — darsgacha · ✓ — darsdan keyin · ✗ — noto‘g‘ri", redo: "Qayta yechish", nothing: "hammasi to‘g‘ri",
+    redoHint: "✗ belgili masalalarni qayta yeching:", lessonStart: (t) => `Dars boshlanishi: ${t}`,
+    search: "Raqam yoki nom bo‘yicha qidirish", openTill: (n) => `№${n} mavzugacha ochiq`, noAnswers: "Javoblar yo‘q", noVideos: "Video yo‘q",
+    watch: "Ko‘rish", locked: "Darsdan keyin ochiladi", videoSent: "Video bot chatiga yuborildi",
+    welcome: "Xush kelibsiz!", welcomeHint: "Birinchi kirish. Ma’lumotlarni to‘ldiring.", firstName: "Ism *", patronymic: "Otasining ismi (ixtiyoriy)",
+    callTime: "Qo‘ng‘iroq uchun qulay vaqt *", callPh: "Masalan: 18:00 dan keyin", anyTime: "Istalgan vaqtda", saveGo: "Saqlash",
+    absTitle: (n) => `${n} darsga kelmadi`, absHint: (d, g) => `${d} · ${g}. Davom etish uchun sababini yozing.`, absPh: "Sabab…", absSend: "Yuborish",
+    notInGroup: "O‘quvchi hali guruhga qo‘shilmagan" },
+  en: { navStudent: ["Home", "Homework", "Answers", "Videos", "Feedback"], navParent: ["Home", "Payments", "Feedback"],
+    rating: "Group rating", balance: "Balance", myFines: "My penalties", childFines: "Your child’s penalties", bank: "Group bank", period: "period", going: "ongoing", noPeriod: "no period set",
+    debt: "debt — please pay", low: "payment due soon", okBal: "all paid", journal: "Journal", notes: "Notifications", home: "Home",
+    att: "Attendance", topic: "Topic", test: "Test", fine: "Penalty", none: "none", noLesson: "No lesson", lessonAt: (t) => `Lesson at ${t}`,
+    present: "Present", absent: "Absent", online: "Online", pts: "pts", you: "(you)", yourChild: "(your child)",
+    pay: "Pay", reqBtn: "Request payment details", reqHint: "First request the details — the admin will send a card number.", reqWait: "Request sent. Details will appear here and in the bot.",
+    details: "Payment details from admin", amount: "Amount, UZS", shot: "Payment screenshot", sendCheck: "Send for review", again: "Request again",
+    onCheck: "Under review", confirmed: "Confirmed", rejected: "Declined", history: "Payment history", firstLesson: "First lesson date", perMonth: "per month",
+    hwPick: "Choose a topic", hwNew: "Submit", hwWait: "Waiting for check", hwChecked: "Checked", topics: "Topics", noTopics: "No topics covered yet",
+    addPhotos: "Add photos", photosN: (n) => `Selected: ${n}`, legend: "✓✓ — before lesson · ✓ — after start · ✗ — wrong", redo: "Redo", nothing: "nothing, all correct",
+    redoHint: "Redo the ✗ tasks and send again:", lessonStart: (t) => `Lesson start: ${t}`,
+    search: "Search by number or name", openTill: (n) => `Open up to topic №${n}`, noAnswers: "No answers yet", noVideos: "No videos yet",
+    watch: "Watch", locked: "Opens after the lesson", videoSent: "Video sent to your bot chat",
+    welcome: "Welcome!", welcomeHint: "First sign-in. Please fill in your details.", firstName: "First name *", patronymic: "Patronymic (optional)",
+    callTime: "Best time for calls *", callPh: "e.g. after 6 pm", anyTime: "Any time", saveGo: "Save and continue",
+    absTitle: (n) => `${n} missed a lesson`, absHint: (d, g) => `${d} · ${g}. Please write the reason to continue.`, absPh: "Reason…", absSend: "Send and continue",
+    notInGroup: "The student is not in a group yet" },
+};
+const sp = (k, ...a) => { const v = (SP[S.lang] && SP[S.lang][k]) ?? SP.ru[k]; return typeof v === "function" ? v(...a) : v; };
+const isParentView = () => S.view === "parent";
+const balStyle = (b) => b < 0 ? { bg: "#FEF2F2", border: "#FCA5A5", fg: "#B91C1C", label: "#991B1B", hint: sp("debt") } : b < 100000 ? { bg: "#FFFBEB", border: "#FCD34D", fg: "#92400E", label: "#92400E", hint: sp("low") } : { bg: "#FFFFFF", border: "#FFFFFF", fg: "#15803D", label: "#5F6673", hint: sp("okBal") };
+const perText = (p) => !p ? sp("noPeriod") : `${sp("period")}: ${fmtShort(p.started_on)} — ${p.ended_on ? fmtShort(p.ended_on) : sp("going")}`;
+const gradeColor = (g) => g === "6" || g === "5" ? ["#DCFCE7", "#166534"] : g === "4" ? ["#DBEAFE", "#1E40AF"] : g === "3" ? ["#FEF3C7", "#92400E"] : ["#FEE2E2", "#991B1B"];
+const sid = () => (isParentView() ? S.d.child : undefined);
+const fileB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+
+async function loadSMe() { S.d.me4 = await api("sMe"); if (isParentView() && !S.d.child && S.d.me4.children.length) S.d.child = S.d.me4.children[0].id; }
+async function loadHome(month) { S.d.H = await api("sHome", { student_id: sid(), month }); if (!S.d.selDay4) S.d.selDay4 = S.d.H.today; }
+
+function gateView() {
+  const M = S.d.me4;
+  if (M.needOnboard) {
+    const any = !!S.ui.anyTime;
+    return `<div class="card" style="gap:10px"><b style="font-size:18px">${sp("welcome")}</b><div class="muted">${sp("welcomeHint")}</div>
+      <label class="f">${sp("firstName")}<input id="ob_first" value="${esc(M.profile.first_name && !M.profile.first_name.startsWith("Родитель") ? M.profile.first_name : "")}"></label>
+      <label class="f">${sp("patronymic")}<input id="ob_patr" value="${esc(M.profile.patronymic || "")}"></label>
+      <div class="muted">${sp("callTime")}</div>
+      <input id="ob_time" placeholder="${sp("callPh")}" style="opacity:${any ? 0.4 : 1}" ${any ? "disabled" : ""}>
+      <button class="btn ${any ? "" : "ghost"}" data-a="spAny">${any ? "✓ " : ""}${sp("anyTime")}</button>
+      <button class="btn" data-a="spOnboard">${sp("saveGo")}</button></div>`;
+  }
+  const a = M.absences[0];
+  const d = new Date(a.date + "T00:00:00Z");
+  return `<div class="card red-card" style="gap:10px"><b style="font-size:17px;color:#991B1B">${esc(sp("absTitle", a.child))}</b>
+    <div style="font-size:14px">${esc(sp("absHint", `${d.getUTCDate()} ${MONTHS[S.lang][d.getUTCMonth()].toLowerCase()}${a.time ? ", " + a.time : ""}`, a.group || ""))}</div>
+    <textarea id="abs_text" placeholder="${sp("absPh")}" style="height:110px"></textarea>
+    <button class="btn" data-a="spAbsence">${sp("absSend")}</button></div>`;
+}
+
+function childChips() {
+  const kids = (S.d.me4 && S.d.me4.children) || [];
+  if (!isParentView() || kids.length < 2) return "";
+  return `<div class="row" style="gap:6px;flex-wrap:wrap">${kids.map((k) => `<button class="btn small ${S.d.child === k.id ? "" : "ghost"}" data-a="spChild" data-v="${k.id}">${esc(k.full_name)}</button>`).join("")}</div>`;
+}
+
+function spHome() {
+  const H = S.d.H; if (!H) return loading();
+  if (S.ui.sub === "rating") return ratingList4();
+  if (S.ui.sub === "bank") return bankList4();
+  if (S.ui.sub === "pay") return payView4();
+  const bs = balStyle(H.balance);
+  const r = H.rating, f = H.fines;
+  const tiles = `<div class="tiles">
+    ${r ? `<button class="tile" style="border:0;text-align:left;color:#16181D" data-a="spSub" data-v="rating"><span class="l">${sp("rating")} ›</span><span class="v">${r.place ?? "—"} <span style="font-size:13px;color:#5F6673;font-weight:500">/ ${r.count} · ${r.total} ${sp("pts")}</span></span><span class="l" style="font-size:11px">${esc(perText(r.period))}</span></button>` : ""}
+    <button class="tile" style="border:1.5px solid ${bs.border};background:${bs.bg};text-align:left;color:#16181D" data-a="spSub" data-v="pay"><span class="l" style="color:${bs.label}">${sp("balance")} ›</span><span class="v" style="font-size:18px;color:${bs.fg}">${H.balance < 0 ? "−" : ""}${fmt(Math.abs(H.balance))}</span><span class="l" style="font-size:11px;color:${bs.label}">${bs.hint}</span></button>
+    ${f ? `<div class="tile"><span class="l">${isParentView() ? sp("childFines") : sp("myFines")}</span><span class="v bad" style="font-size:18px">${fmt(f.mine)}</span><span class="l" style="font-size:11px">${esc(perText(f.period))}</span></div>
+      <button class="tile" style="border:0;text-align:left;color:#16181D" data-a="spSub" data-v="bank"><span class="l">${sp("bank")} ›</span><span class="v" style="font-size:18px">${fmt(f.bank)}</span><span class="l" style="font-size:11px">${esc(perText(f.period))}</span></button>` : ""}
+  </div>`;
+  if (!H.group) return childChips() + tiles + `<div class="muted">${sp("notInGroup")}</div>`;
+  const [y, m] = H.month.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, cnt = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const ATTCOL = { present: "#15803D", online: "#2563EB", absent: "#DC2626" };
+  const cells = []; for (let i = 0; i < lead; i++) cells.push(`<button class="empty"></button>`);
+  for (let d = 1; d <= cnt; d++) {
+    const k = `${H.month}-${String(d).padStart(2, "0")}`, day = H.days.find((x) => x.date === k);
+    const wd = ((new Date(k + "T00:00:00Z").getUTCDay() + 6) % 7) + 1, sched = (H.schedDays || []).includes(wd);
+    const dot = day ? (ATTCOL[day.att] || "#A7B0BE") : sched && k > H.today ? "#D5D8DE" : "transparent";
+    cells.push(`<button class="${S.d.selDay4 === k ? "sel" : ""}" style="height:40px;${k === H.today ? "border-color:#16181D" : ""}" data-a="spDay" data-v="${k}"><span class="n">${d}</span><span style="width:6px;height:6px;border-radius:3px;background:${dot}"></span></button>`);
+  }
+  const sel = H.days.find((x) => x.date === S.d.selDay4);
+  const sd = S.d.selDay4 ? new Date(S.d.selDay4 + "T00:00:00Z") : null;
+  const rowsD = sel ? [[sp("att"), sel.att ? sp(sel.att) : "—", sel.att === "absent" ? "#B91C1C" : "#16181D"], [sp("topic"), sel.topic || "—"], ["ДЗ-1", sel.hw1 || "—"], ["ДЗ-2", sel.hw2 || "—"], ["АКТ", sel.act || "—"]]
+    .concat(sel.test != null ? [[sp("test"), `${sel.test} / 30`]] : [])
+    .concat(H.group.penalties_enabled ? [[sp("fine"), sel.fine ? `${fmt(sel.fine.sum)} · ${sel.fine.reason}` : sp("none"), sel.fine ? "#B91C1C" : "#16181D"]] : []) : [];
+  const wdIdx = sd ? ((sd.getUTCDay() + 6) % 7) + 1 : 0;
+  const notes = (H.notes || []).length ? `<div class="h">${sp("notes")}</div>` + H.notes.map((n) => `<div class="card" style="flex-direction:row;gap:10px"><span style="width:8px;height:8px;border-radius:4px;margin-top:6px;background:#2563EB;flex-shrink:0"></span><span class="col" style="gap:2px"><span style="font-size:14px;white-space:pre-wrap">${esc(n.text)}</span><span class="muted">${esc(n.from ? n.from.full_name : "")} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}</span></span></div>`).join("") : "";
+  return `${childChips()}${tiles}
+    <div class="card" style="gap:6px">
+      <div class="row between"><button class="btn ghost small" data-a="spMonth" data-v="-1">‹</button><b>${sp("journal")} · ${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="spMonth" data-v="1">›</button></div>
+      <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
+    </div>
+    ${sd ? `<div class="card"><b>${WD[S.lang][wdIdx - 1]}, ${sd.getUTCDate()} ${MONTHS[S.lang][sd.getUTCMonth()].toLowerCase()}</b>
+      ${sel ? rowsD.map(([k, v, c]) => `<div class="kv"><span>${k}</span><b style="color:${c || "#16181D"}">${esc(v)}</b></div>`).join("") : `<div class="muted">${(H.schedDays || []).includes(wdIdx) && H.group.schedule ? sp("lessonAt", H.group.schedule.split(" ").pop().split("–")[0]) : sp("noLesson")}</div>`}</div>` : ""}
+    ${notes}`;
+}
+
+function ratingList4() {
+  const r = S.d.H.rating;
+  return `<button class="btn ghost small" style="align-self:flex-start" data-a="spSub" data-v="">‹ ${sp("home")}</button>
+    <div class="card" style="font-size:13px">«${esc(S.d.H.group.name)}» · ${esc(perText(r.period))}</div>
+    ${r.list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;background:${x.me ? "#EFF4FF" : "#fff"};border:1.5px solid ${x.me ? "#2563EB" : "#fff"}"><b style="width:26px;color:${x.place <= 3 ? "#B45309" : "#5F6673"}">${x.place}</b><span style="flex:1;font-weight:${x.me ? 700 : 500}">${esc(x.full_name)} ${x.me ? (isParentView() ? sp("yourChild") : sp("you")) : ""}</span><b>${x.total}</b></div>`).join("")}`;
+}
+function bankList4() {
+  const f = S.d.H.fines;
+  return `<button class="btn ghost small" style="align-self:flex-start" data-a="spSub" data-v="">‹ ${sp("home")}</button>
+    <div class="card" style="flex-direction:row;justify-content:space-between;align-items:baseline"><span class="muted">${sp("bank")} · ${esc(perText(f.period))}</span><b style="font-size:20px">${fmt(f.bank)}</b></div>
+    ${f.list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;background:${x.me ? "#EFF4FF" : "#fff"};border:1.5px solid ${x.me ? "#2563EB" : "#fff"}"><span style="flex:1;font-weight:${x.me ? 700 : 500}">${esc(x.full_name)} ${x.me ? (isParentView() ? sp("yourChild") : sp("you")) : ""}</span><b class="bad">${fmt(x.sum)}</b></div>`).join("")}`;
+}
+
+function payBlock4() {
+  const P = S.d.P; if (!P) return loading();
+  const req = P.request;
+  let step;
+  if (!req || (req.status === "answered" && S.ui.reqAgain)) step = `<div class="card"><b>${sp("pay")}</b><div class="muted">${sp("reqHint")}</div><button class="btn" data-a="spReq">${sp("reqBtn")}</button></div>`;
+  else if (req.status === "pending") step = `<div class="card yellow-card"><b style="color:#92400E">${sp("reqWait")}</b></div>`;
+  else step = `<div class="card"><b>${sp("details")}</b><div style="white-space:pre-wrap;font-size:15px;font-weight:600;background:#F4F5F7;border-radius:10px;padding:10px">${esc(req.reply_text)}</div>
+      <label class="f">${sp("amount")}<input id="pay_amount" inputmode="numeric" value="${P.monthly ? fmt(P.monthly) : ""}"></label>
+      <label class="f">${sp("shot")}<input id="pay_file" type="file" accept="image/*" style="padding:8px;height:auto"></label>
+      <button class="btn" data-a="spPayUp">${sp("sendCheck")}</button>
+      <button class="btn ghost small" data-a="spReqAgain">${sp("again")}</button></div>`;
+  const ST = { pending: [sp("onCheck"), "#FEF3C7", "#92400E"], confirmed: [sp("confirmed"), "#DCFCE7", "#166534"], rejected: [sp("rejected"), "#FEE2E2", "#991B1B"] };
+  const hist = P.history.length ? `<div class="h">${sp("history")}</div>` + P.history.map((h) => `<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><span class="col" style="gap:2px"><b>${fmt(h.amount)} сум</b><span class="muted">${esc(h.created_at.slice(0, 10))}</span></span><span class="pill" style="background:${ST[h.status][1]};color:${ST[h.status][2]}">${ST[h.status][0]}</span></div>`).join("") : "";
+  return step + hist;
+}
+function payView4() {
+  const H = S.d.H, bs = balStyle(H.balance);
+  return `<button class="btn ghost small" style="align-self:flex-start" data-a="spSub" data-v="">‹ ${sp("home")}</button>
+    <div class="card" style="background:${bs.bg};border:1.5px solid ${bs.border}"><span class="muted" style="color:${bs.label}">${sp("balance")}</span><b style="font-size:26px;color:${bs.fg}">${H.balance < 0 ? "−" : ""}${fmt(Math.abs(H.balance))} сум</b><span class="muted" style="color:${bs.label}">${bs.hint}${S.d.P && S.d.P.monthly ? ` · ${fmt(S.d.P.monthly)} ${sp("perMonth")}` : ""}</span></div>
+    ${payBlock4()}`;
+}
+function parentMoney() {
+  const H = S.d.H; if (!H) return loading();
+  const bs = balStyle(H.balance);
+  return `${childChips()}<div class="card" style="flex-direction:row;justify-content:space-between"><span class="muted">${sp("firstLesson")}</span><b>${H.firstLesson ? fmtShort(H.firstLesson) + " " + H.firstLesson.slice(0, 4) : "—"}</b></div>
+    <div class="card" style="background:${bs.bg};border:1.5px solid ${bs.border}"><span class="muted" style="color:${bs.label}">${sp("balance")}</span><b style="font-size:26px;color:${bs.fg}">${H.balance < 0 ? "−" : ""}${fmt(Math.abs(H.balance))} сум</b><span class="muted" style="color:${bs.label}">${bs.hint}</span></div>
+    ${payBlock4()}`;
+}
+
+function spHw() {
+  if (S.ui.hwTopic) return hwTopic4();
+  const D = S.d.HW; if (!D) return loading();
+  if (!D.topics.length) return `<div class="muted">${sp("noTopics")}</div>`;
+  return `<div class="muted">${sp("hwPick")}</div>` + D.topics.map((t) => {
+    const lbl = t.status === "checked" ? `ДЗ-1: ${t.hw1 ?? "—"} · ДЗ-2: ${t.hw2 ?? "—"}` : t.status === "submitted" ? sp("hwWait") : sp("hwNew");
+    const c = t.status === "checked" ? gradeColor(t.hw1) : t.status === "submitted" ? ["#E0E7FF", "#3730A3"] : ["#FEF3C7", "#92400E"];
+    return `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spTopic" data-v="${t.number}"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><b style="flex:1">${esc(t.title || "Тема №" + t.number)}</b><span class="pill" style="background:${c[0]};color:${c[1]}">${lbl}</span></button>`;
+  }).join("");
+}
+function hwTopic4() {
+  const D = S.d.HT; const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="spTopic" data-v="">‹ ${sp("topics")}</button>`;
+  if (!D) return back + loading();
+  const sub = D.submission;
+  const upload = `<label class="btn dash" style="display:flex;align-items:center;justify-content:center">+ ${sp("addPhotos")}<input id="hw_files" type="file" accept="image/*" multiple style="display:none"></label>
+    <div class="muted" id="hw_count">${sp("photosN", 0)}</div>
+    <button class="btn" data-a="spHwSend">${sp("sendCheck")}</button>`;
+  let body = "";
+  if (!sub) body = (D.lessonStart ? `<div class="muted" style="color:#C2410C">${esc(sp("lessonStart", D.lessonStart))}</div>` : "") + upload;
+  else if (sub.status === "submitted") body = `<div class="card yellow-card" style="padding:10px"><b style="color:#92400E">${sp("hwWait")}</b></div>`;
+  else {
+    const total = sub.total || Object.keys(sub.marks).length;
+    const grid = Array.from({ length: total }, (_, i) => { const x = Number(sub.marks[i + 1] ?? 0); return `<div style="height:40px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:600;background:${x === 2 ? "#DCFCE7" : x === 1 ? "#DBEAFE" : "#FEE2E2"};color:${x === 2 ? "#166534" : x === 1 ? "#1E40AF" : "#991B1B"}"><span>${i + 1}</span><span style="font-size:12px">${x === 2 ? "✓✓" : x === 1 ? "✓" : "✗"}</span></div>`; }).join("");
+    const wrong = Array.from({ length: total }, (_, i) => Number(sub.marks[i + 1] ?? 0) === 0 ? i + 1 : null).filter(Boolean);
+    const c1 = gradeColor(sub.hw1), c2 = gradeColor(sub.hw2);
+    body = `<div class="row"><div class="card" style="flex:1;background:#F4F5F7;flex-direction:row;justify-content:space-between;align-items:center;padding:8px 10px"><span class="muted">ДЗ-1</span><b class="pill" style="background:${c1[0]};color:${c1[1]}">${sub.hw1 ?? "—"}</b></div><div class="card" style="flex:1;background:#F4F5F7;flex-direction:row;justify-content:space-between;align-items:center;padding:8px 10px"><span class="muted">ДЗ-2</span><b class="pill" style="background:${c2[0]};color:${c2[1]}">${sub.hw2 ?? "—"}</b></div></div>
+      <div class="muted" style="font-size:11px">${sp("legend")}</div>
+      <div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px">${grid}</div>
+      <b class="bad" style="font-size:14px">${sp("redo")}: ${wrong.length ? wrong.join(", ") : sp("nothing")}</b>
+      ${sub.hw1 !== "6" && !isParentView() ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:10px"><div class="muted">${sp("redoHint")}</div>${upload}</div>` : ""}`;
+  }
+  return `${back}<div class="card"><span class="muted">№${D.number}</span><b style="font-size:17px">${esc(D.title || "Тема №" + D.number)}</b>${D.homework_text ? `<div style="font-size:14px">${esc(D.homework_text)}</div>` : ""}${body}</div>`;
+}
+
+function spAnswers() {
+  if (S.ui.ans) { const A = S.d.ANS; const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="spAns" data-v="">‹ ${sp("topics")}</button>`; if (!A) return back + loading();
+    return `${back}<b style="font-size:16px">№${A.number} · ${esc(A.title)}</b>` + A.images.map((u) => u ? `<img src="${esc(u)}" style="width:100%;border-radius:10px;border:1px solid #E3E5E9">` : "").join(""); }
+  const D = S.d.AL; if (!D) return loading();
+  const q = (S.ui.aq || "").trim().toLowerCase();
+  const items = D.items.filter((x) => !q || String(x.number) === q || (x.title || "").toLowerCase().includes(q));
+  return `<input id="sp_aq" placeholder="${sp("search")}" value="${esc(S.ui.aq || "")}">${D.max ? `<div class="muted">${sp("openTill", D.max)}</div>` : ""}
+    ${items.length ? items.map((x) => `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spAns" data-v="${x.number}"><span class="muted" style="width:34px;font-weight:600">№${x.number}</span><b style="flex:1">${esc(x.title)}</b><span class="acc" style="font-size:13px">${x.pages} стр. ›</span></button>`).join("") : `<div class="muted">${sp("noAnswers")}</div>`}`;
+}
+function spVideos() {
+  const D = S.d.VL; if (!D) return loading();
+  const q = (S.ui.vq || "").trim().toLowerCase();
+  const items = D.items.filter((x) => !q || String(x.number) === q || (x.title || "").toLowerCase().includes(q));
+  return `<input id="sp_vq" placeholder="${sp("search")}" value="${esc(S.ui.vq || "")}">
+    ${items.length ? items.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;opacity:${x.open ? 1 : 0.6}"><span style="width:56px;height:40px;border-radius:8px;background:${x.open ? "#2563EB" : "#E3E5E9"};display:flex;align-items:center;justify-content:center;flex-shrink:0">${x.open ? '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6673" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>'}</span>
+      <span class="col" style="flex:1;gap:2px"><b>№${x.number} · ${esc(x.title)}</b>${x.open ? "" : `<span class="muted">${sp("locked")}</span>`}</span>${x.open ? `<button class="btn small" data-a="spWatch" data-v="${x.id}">${sp("watch")}</button>` : ""}</div>`).join("") : `<div class="muted">${sp("noVideos")}</div>`}`;
+}
+
+LOADERS.student = [async () => { await loadHome(); }, async () => { S.d.HW = await api("sHw"); }, async () => { S.d.AL = await api("sAnswers"); }, async () => { S.d.VL = await api("sVideos"); }, null];
+LOADERS.parent = [async () => { await loadSMe(); if (!S.d.me4.needOnboard && !S.d.me4.absences.length) await loadHome(); }, async () => { await loadSMe(); await loadHome(); S.d.P = await api("payState", { student_id: sid() }); }, null];
+
+Object.assign(ACT, {
+  spSub: async (v) => { S.ui.sub = v || null; render(); if (v === "pay") await run(async () => { S.d.P = await api("payState", { student_id: sid() }); render(); }); },
+  spDay: async (v) => { S.d.selDay4 = v; S.keepScroll = true; render(); },
+  spMonth: async (v) => { const nm = ymAdd(S.d.H.month, Number(v)); await run(async () => { await loadHome(nm); S.d.selDay4 = nm === S.d.H.today.slice(0, 7) ? S.d.H.today : nm + "-01"; render(); }); },
+  spChild: async (v) => { S.d.child = v; S.d.H = null; S.d.P = null; render(); await run(async () => { await loadHome(); if (S.tab === 1) S.d.P = await api("payState", { student_id: sid() }); render(); }); },
+  spReq: async () => run(async () => { await api("payRequest", { student_id: sid() }); S.ui.reqAgain = false; S.d.P = await api("payState", { student_id: sid() }); render(); }, t("sent")),
+  spReqAgain: async () => { S.ui.reqAgain = true; render(); },
+  spPayUp: async (v, el) => { const f = document.getElementById("pay_file").files[0]; if (!f) return toast(sp("shot") + "?", true); el.disabled = true; const data = await fileB64(f);
+    await run(async () => { await api("payUpload", { student_id: sid(), amount: val("pay_amount"), data }); S.d.P = await api("payState", { student_id: sid() }); render(); }, t("sent")); el.disabled = false; },
+  spTopic: async (v) => { S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await api("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await api("sHw"); render(); }); },
+  spHwSend: async (v, el) => { const fs = [...(document.getElementById("hw_files").files || [])]; if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true;
+    const files = []; for (const f of fs) files.push(await fileB64(f));
+    await run(async () => { await api("sHwUpload", { number: Number(S.ui.hwTopic), files }); S.d.HT = await api("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
+  spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await api("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
+  spWatch: async (v) => run(async () => { await api("sVideoSend", { student_id: sid(), topic_id: v }); toast(sp("videoSent")); }),
+  spAny: async () => { S.ui.anyTime = !S.ui.anyTime; const a = val("ob_first"), b = val("ob_patr"); render(); document.getElementById("ob_first").value = a; document.getElementById("ob_patr").value = b; },
+  spOnboard: async () => run(async () => { const fn = val("ob_first").trim(); await api("parentOnboard", { first_name: val("ob_first"), patronymic: val("ob_patr"), call_time: val("ob_time"), any_time: !!S.ui.anyTime }); S.me.first_name = fn; await loadSMe(); if (!S.d.me4.absences.length) await loadHome(); render(); }),
+  spAbsence: async () => run(async () => { const a = S.d.me4.absences[0]; await api("absenceReason", { lesson_id: a.lesson_id, student_id: a.student_id, reason: val("abs_text") }); await loadSMe(); if (!S.d.me4.absences.length) await loadHome(); render(); }, t("sent")),
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "sp_aq") { S.ui.aq = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById("sp_aq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
+  if (e.target.id === "sp_vq") { S.ui.vq = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById("sp_vq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
+});
+document.addEventListener("change", (e) => { if (e.target.id === "hw_files") { const el = document.getElementById("hw_count"); if (el) el.textContent = sp("photosN", e.target.files.length); } });
 
 // ---------- Запуск ----------
 (async function start() {
