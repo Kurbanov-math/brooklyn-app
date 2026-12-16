@@ -1383,8 +1383,9 @@ function a4Sal() {
         <button style="border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;color:#16181D" data-a="a4SalOpen" data-v="${p.id}">
           <span class="col" style="gap:2px"><b>${esc(p.full_name)}</b><span class="muted">${esc(p.roles.map((r) => ROLE4[r]).join(", "))}${p.rule ? " · " + esc(p.rule) : " · ставка не задана"}</span></span>
           <span style="font-weight:700;white-space:nowrap;color:${done ? "#15803D" : "#16181D"}">${fmt(p.given)} / ${full == null ? "—" : fmt(full)}</span></button>
+        ${p.waiting && p.waiting.length ? `<div class="muted" style="color:#9D174D">Ждёт одобрения владельцев: ${p.waiting.map((x) => fmt(x)).join(", ")}</div>` : ""}
         ${p.pending.length ? `<div class="muted" style="color:#92400E">Ждёт подтверждения сотрудником: ${p.pending.map((x) => fmt(x.amount)).join(", ")}</div>` : ""}
-        ${open ? `<div class="row" style="border-top:1px solid #ECEEF1;padding-top:8px"><input id="sal_${p.id}" placeholder="Сумма" inputmode="numeric" value="${full != null && full > p.given ? fmt(full - p.given) : ""}"><button class="btn" data-a="a4Give" data-v="${p.id}">Выдать</button></div>` : ""}
+        ${open ? `<div class="row" style="border-top:1px solid #ECEEF1;padding-top:8px"><input id="sal_${p.id}" placeholder="Сумма" inputmode="numeric" value="${full != null && full > p.given ? fmt(full - p.given) : ""}"><button class="btn" data-a="a4Give" data-v="${p.id}">Отправить владельцам</button></div>` : ""}
       </div>`; }).join("") : `<div class="muted">Сотрудников пока нет</div>`}`;
 }
 
@@ -1470,7 +1471,7 @@ Object.assign(ACT, {
   },
   a4SMonth: async (v) => { S.d.smonth = ymAdd(S.d.AS.month, Number(v)); S.d.AS = null; render(); await run(async () => { await loadA4Sal(); render(); }); },
   a4SalOpen: async (v) => { S.ui.sal = S.ui.sal === v ? null : v; S.keepScroll = true; render(); },
-  a4Give: async (v) => { const a = val("sal_" + v); if (!confirm(`Выдать ${a} сум?`)) return; await run(async () => { await api("aSalaryGive", { person_id: v, amount: a, month: S.d.AS.month }); S.ui.sal = null; await loadA4Sal(); S.keepScroll = true; render(); }, "Выдано — ждём подтверждения сотрудника"); },
+  a4Give: async (v) => { const a = val("sal_" + v); if (!confirm(`Отправить владельцам на одобрение выдачу ${a} сум?`)) return; await run(async () => { const r = await api("aSalaryGive", { person_id: v, amount: a, month: S.d.AS.month }); S.ui.sal = null; await loadA4Sal(); S.keepScroll = true; render(); toast(r.status === "approved" ? "Одобрено — сотрудник получит сообщение" : "Отправлено владельцам на одобрение"); }); },
   a4MyOk: async (v) => run(async () => { await api("tSalaryOk", { id: v }); await loadA4Sal(); render(); }, t("sent")),
   a4Room: async (v) => { const cur = S.ui.room ?? ((S.d.refs.groups.find((y) => y.id === S.ui.group) || {}).room || ""); if (cur === v) S.ui.roomRen = !S.ui.roomRen; else { S.ui.room = v; S.ui.roomRen = false; } S.ui.roomNew = false; a4Keep(); render(); a4Restore(); },
   a4RoomNew: async () => { S.ui.roomNew = !S.ui.roomNew; S.ui.roomRen = false; a4Keep(); render(); a4Restore(); },
@@ -1498,11 +1499,11 @@ document.addEventListener("input", (e) => {
 // v4: ВЛАДЕЛЕЦ
 // ======================================================================
 const O4NAV = { ru: ["Главная", "Финансы", "ЗП", "Блокировка", "Отзывы", "Журнал"], uz: ["Asosiy", "Moliya", "Maosh", "Bloklash", "Fikrlar", "Jurnal"], en: ["Home", "Finance", "Salary", "Blocking", "Feedback", "Log"] };
-const APPR4 = { staff: ["Сотрудник", "#DBEAFE", "#1E40AF"], price: ["Цена", "#FEF3C7", "#92400E"], pay: ["Зарплата", "#DCFCE7", "#166534"], owner: ["Владелец", "#EDE9FE", "#5B21B6"] };
+const APPR4 = { staff: ["Сотрудник", "#DBEAFE", "#1E40AF"], price: ["Цена", "#FEF3C7", "#92400E"], pay: ["Формат ЗП", "#DCFCE7", "#166534"], salaryOut: ["Выдача ЗП", "#FCE7F3", "#9D174D"], owner: ["Владелец", "#EDE9FE", "#5B21B6"] };
 const LOG4 = {
   person_add: "Добавил пользователя", person_frozen: "Заморозил пользователя", person_active: "Разморозил пользователя", person_deleted: "Удалил пользователя",
   reg_approve: "Подтвердил заявку", reg_reject: "Отклонил заявку", payment_upload: "Отправил оплату", payment_confirm: "Подтвердил оплату", payment_reject: "Отклонил оплату",
-  expense_add: "Добавил расход", salary_given: "Выдал зарплату", salary_received: "Подтвердил получение зарплаты", staff_proposed: "Предложил сотрудника",
+  expense_add: "Добавил расход", salary_given: "Выдал зарплату", salary_proposed: "Предложил выдать зарплату", approval_salary: "Выдача зарплаты одобрена", salary_received: "Подтвердил получение зарплаты", staff_proposed: "Предложил сотрудника",
   approval_staff_add: "Сотрудник одобрен", approval_price: "Цена одобрена", pay_rule_approved: "Зарплата одобрена", owner_added: "Добавлен владелец",
   vote_yes: "Одобрил", vote_no: "Отклонил", format_add: "Добавил вид занятий", subject_add: "Добавил предмет", group_delete: "Удалил группу",
   hw_upload: "Сдал ДЗ", absence_reason: "Указал причину пропуска", requisites_sent: "Отправил реквизиты", teacher_groups: "Изменил группы учителя",
