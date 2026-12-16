@@ -1401,7 +1401,8 @@ function a4Groups() {
 }
 function a4GroupEdit() {
   const r = S.d.refs, g = S.ui.group;
-  const x = g === "new" ? { penalties_enabled: true, lesson_minutes: 90, max_students: 20, subject_id: (r.subjects[0] || {}).id } : r.groups.find((y) => y.id === g) || {};
+  const x0 = g === "new" ? { lesson_minutes: 90, max_students: 20 } : r.groups.find((y) => y.id === g) || {};
+  const x = { ...x0, subject_id: x0.subject_id || (r.subjects[0] || {}).id, format_id: x0.format_id || (r.formats[0] || {}).id };
   const sel = (id, items, cur, empty) => `<select id="${id}">${empty ? `<option value="">${empty}</option>` : ""}${items.map((i) => `<option value="${i.id}" ${i.id === cur ? "selected" : ""}>${esc(i.name || i.full_name)}</option>`).join("")}</select>`;
   const roomCur = S.ui.room ?? x.room ?? "";
   const roomSel = r.rooms.find((rm) => rm.name === roomCur);
@@ -1419,7 +1420,6 @@ function a4GroupEdit() {
       <div class="row"><label class="f" style="flex:1">Начало<input id="g_start" type="time" value="${esc((x.start_time || "").slice(0, 5))}"></label><label class="f" style="flex:1">Конец<input id="g_end" type="time" value="${esc((x.end_time || "").slice(0, 5))}"></label></div>
       ${rooms}
       <label class="f">Макс. учеников<input id="g_max" inputmode="numeric" value="${x.max_students}"></label>
-      <label class="row" style="font-size:14px"><input id="g_pen" type="checkbox" style="width:22px;height:22px" ${x.penalties_enabled ? "checked" : ""}> Группа со штрафами</label>
       <button class="btn" data-a="a4GSave" data-v="${g === "new" ? "" : g}">Сохранить</button>
       ${g !== "new" ? `<button class="btn red small" data-a="a4GDel" data-v="${g}">Удалить группу</button>` : ""}
     </div>
@@ -1479,7 +1479,7 @@ Object.assign(ACT, {
     a4Keep(); await run(async () => { const n = val("room_ren").trim(); await api("roomRename", { id: v, name: n }); S.ui.room = n; S.ui.roomRen = false; await loadRefs(); render(); a4Restore(); }, t("sent")); },
   a4GSave: async (v) => run(async () => {
     const room = S.ui.room ?? ((S.d.refs.groups.find((y) => y.id === v) || {}).room || "");
-    await api("groupSave", { id: v || null, name: val("g_name"), subject_id: val("g_subject"), format_id: val("g_format"), teacher_id: val("g_teacher"), days: [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => Number(c.value)), start_time: val("g_start"), end_time: val("g_end"), room, max_students: val("g_max"), penalties_enabled: document.getElementById("g_pen").checked });
+    await api("groupSave", { id: v || null, name: val("g_name"), subject_id: val("g_subject"), format_id: val("g_format"), teacher_id: val("g_teacher"), days: [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => Number(c.value)), start_time: val("g_start"), end_time: val("g_end"), room, max_students: val("g_max") });
     S.ui.group = null; S.ui.room = undefined; await loadRefs(); render();
   }, t("sent")),
   a4GDel: async (v) => { if (!confirm("Удалить группу? Ученики будут убраны из неё.")) return; await run(async () => { await api("groupDelete", { id: v }); S.ui.group = null; await loadRefs(); render(); }, t("sent")); },
