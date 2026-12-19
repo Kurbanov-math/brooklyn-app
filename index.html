@@ -230,6 +230,33 @@ async function openTab(i) {
   const l = LOADERS[S.view] && LOADERS[S.view][i];
   if (l) await run(async () => { await l(); render(); });
 }
+// ---------- Автообновление ----------
+// Не трогаем экран, пока человек что-то вводит или у него открыта форма.
+function busy() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  // в каком-то поле есть недописанный текст
+  for (const e of document.querySelectorAll("#app input, #app textarea")) if (e.type !== "file" && e.type !== "checkbox" && e.value !== e.defaultValue) return true;
+  return Object.keys(S.ui).some((k) => k !== "cscope" && S.ui[k]);
+}
+let refreshing = false;
+async function softRefresh(onlyIfChanged) {
+  if (refreshing || !S.view || busy()) return;
+  const l = LOADERS[S.view] && LOADERS[S.view][S.tab];
+  if (!l) return;
+  refreshing = true;
+  try {
+    const before = onlyIfChanged ? JSON.stringify(S.d) : null;
+    await l();
+    if (!busy() && (!onlyIfChanged || JSON.stringify(S.d) !== before)) { S.keepScroll = true; render(); }
+  } catch (e) { /* тихо: следующая попытка через 20 секунд */ } finally { refreshing = false; }
+}
+// вернулись в приложение (например, из чата с ботом) — обновить текущий экран
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") softRefresh(true); });
+try { if (tg && tg.onEvent) tg.onEvent("activated", () => softRefresh(true)); } catch (e) {}
+// главная админа: новые заявки, оплаты, реквизиты — каждые 20 секунд
+setInterval(() => { if (document.visibilityState === "visible" && S.view === "admin" && S.tab === 0) softRefresh(true); }, 20000);
+
 async function loadOwnerHome() { S.d.owner = await api("ownerHome"); }
 async function loadFinance() { S.d.fin = await api("ownerFinance", { month: S.d.month || tkToday().slice(0, 7) }); S.d.month = S.d.fin.month; if (!S.d.selDay) S.d.selDay = tkToday(); }
 async function loadAdminHome() { const [h, r, q] = await Promise.all([api("adminHome"), api("refs"), api("reqList").catch(() => ({ items: [] }))]); S.d.admin = h; S.d.refs = r; S.d.reqs = q.items; }
@@ -642,8 +669,8 @@ const ACT = {
   tab: async (v) => openTab(Number(v)),
   ui: async (v) => { S.ui[v] = !S.ui[v]; if (v === "group") S.ui.group = null; if (v === "price") S.ui.price = null; render(); },
   pick: async (v) => { S.ui.pick = v; render(); },
-  regApprove: async (v, el) => run(async () => { await api("regApprove", { id: v, group_id: el.dataset.g || null }); S.ui.pick = null; await loadAdminHome(); render(); }, t("sent")),
-  regReject: async (v) => { if (!confirm(t("reject") + "?")) return; await run(async () => { await api("regReject", { id: v }); await loadAdminHome(); render(); }, t("sent")); },
+  regApprove: async (v, el) => run(async () => { await api("regApprove", { id: v, group_id: el.dataset.g || null }); S.ui.pick = null; S.d.refs = await api("refs"); await loadA4Home(); render(); }, t("sent")),
+  regReject: async (v) => { if (!confirm(t("reject") + "?")) return; await run(async () => { await api("regReject", { id: v }); await loadA4Home(); render(); }, t("sent")); },
   expenseAdd: async () => run(async () => { await api("expenseAdd", { amount: val("ex_amount"), comment: val("ex_comment") }); await loadAdminHome(); render(); }, t("sent")),
   payOk: async (v) => run(async () => { await api("paymentDecide", { id: v, ok: true }); await loadPayments(); render(); }, t("sent")),
   payNo: async (v) => run(async () => { await api("paymentDecide", { id: v, ok: false }); await loadPayments(); render(); }, t("sent")),
@@ -1351,12 +1378,12 @@ function a4Home() {
 
     ${sec("Заявки", h.regs.length)}
     ${!S.roles.includes("admin") ? (h.regs.length ? `<div class="muted">Заявки подтверждает только администратор.</div>` : `<div class="muted">Новых заявок нет</div>`) : h.regs.length ? `<div class="muted">Позвоните родителю. Когда он подтвердит — выберите группу. Первый урок будет пробным.</div>` : `<div class="muted">Новых заявок нет</div>`}
-    ${(S.roles.includes("admin") ? h.regs : []).map((g) => `<div class="card">
+    ${h.regs.map((g) => `<div class="card">
       <div class="row between"><b style="font-size:16px">${esc(g.last_name)} ${esc(g.first_name)}</b><span class="muted">${esc(g.school_class || "")}</span></div>
       <div class="kv"><span>Ученик</span><span>${esc(prettyPhone(g.phone))}</span></div>
       <div class="kv"><span>Родитель</span><a href="tel:+${esc(g.parent_phone)}" style="font-weight:600">${esc(prettyPhone(g.parent_phone))}</a></div>
       ${g.source ? `<div class="kv"><span>Откуда узнал</span><span>${esc(g.source)}</span></div>` : ""}
-      ${S.ui.pick === g.id ? `<div class="col"><div class="muted ok" style="font-weight:600">Выберите группу:</div>${r.groups.length ? groupOpts(g.id) : `<div class="muted bad">Сначала создайте группу</div>`}<button class="btn ghost small" data-a="pick" data-v="">Отмена</button></div>`
+      ${!S.roles.includes("admin") ? "" : S.ui.pick === g.id ? `<div class="col"><div class="muted ok" style="font-weight:600">Выберите группу:</div>${r.groups.length ? groupOpts(g.id) : `<div class="muted bad">Сначала создайте группу</div>`}<button class="btn ghost small" data-a="pick" data-v="">Отмена</button></div>`
         : `<div class="row"><button class="btn green" style="flex:1" data-a="pick" data-v="${g.id}">Родитель подтвердил</button><button class="btn red" data-a="a4RegNo" data-v="${g.id}">Отклонить</button></div>`}
     </div>`).join("")}
 
