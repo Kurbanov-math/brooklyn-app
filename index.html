@@ -1124,8 +1124,10 @@ const gradeColor = (g) => g === "6" || g === "5" ? ["#DCFCE7", "#166534"] : g ==
 const sid = () => (isParentView() ? S.d.child : undefined);
 const fileB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
 
+// запросы ученика/родителя — с выбранной группой
+const spApi = (a, b) => api(a, Object.assign({ group_id: S.d.grp || null }, b || {}));
 async function loadSMe() { S.d.me4 = await api("sMe"); if (isParentView() && !S.d.child && S.d.me4.children.length) S.d.child = S.d.me4.children[0].id; }
-async function loadHome(month) { S.d.H = await api("sHome", { student_id: sid(), month }); if (!S.d.selDay4) S.d.selDay4 = S.d.H.today; }
+async function loadHome(month) { S.d.H = await spApi("sHome", { student_id: sid(), month }); if (!S.d.selDay4) S.d.selDay4 = S.d.H.today; }
 
 function gateView() {
   const M = S.d.me4;
@@ -1149,7 +1151,15 @@ function gateView() {
 
 function childChips() {
   const kids = (S.d.me4 && S.d.me4.children) || [];
-  if (!isParentView() || kids.length < 2) return "";
+  const groups = (S.d.H && S.d.H.groups) || [];
+  const curG = (S.d.H && S.d.H.group && S.d.H.group.id) || "";
+  const gRow = groups.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap">${groups.map((g) => `<button class="btn small ${curG === g.id ? "" : "ghost"}" data-a="spGroup" data-v="${g.id}">${esc(g.name)}</button>`).join("")}</div>` : "";
+  if (!isParentView() || kids.length < 2) return gRow;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap">${kids.map((k) => `<button class="btn small ${S.d.child === k.id ? "" : "ghost"}" data-a="spChild" data-v="${k.id}">${esc(k.first_name || k.full_name)}</button>`).join("")}</div>` + gRow;
+}
+function childChipsOld() {
+  const kids = [];
+  if (true) return "";
   return `<div class="row" style="gap:6px;flex-wrap:wrap">${kids.map((k) => `<button class="btn small ${S.d.child === k.id ? "" : "ghost"}" data-a="spChild" data-v="${k.id}">${esc(k.full_name)}</button>`).join("")}</div>`;
 }
 
@@ -1241,8 +1251,9 @@ function parentMoney() {
 function spHw() {
   if (S.ui.hwTopic) return hwTopic4();
   const D = S.d.HW; if (!D) return loading();
-  if (!D.topics.length) return `<div class="muted">${sp("noTopics")}</div>`;
-  return `<div class="muted">${sp("hwPick")}</div>` + D.topics.map((t) => {
+  const chips = childChips();
+  if (!D.topics.length) return chips + `<div class="muted">${sp("noTopics")}</div>`;
+  return chips + `<div class="muted">${sp("hwPick")}</div>` + D.topics.map((t) => {
     const lbl = t.status === "checked" ? `ДЗ-1: ${t.hw1 ?? "—"} · ДЗ-2: ${t.hw2 ?? "—"}` : t.status === "submitted" ? sp("hwWait") : sp("hwNew");
     const c = t.status === "checked" ? gradeColor(t.hw1) : t.status === "submitted" ? ["#E0E7FF", "#3730A3"] : ["#FEF3C7", "#92400E"];
     return `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spTopic" data-v="${t.number}"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><b style="flex:1">${esc(t.title || "Тема №" + t.number)}</b><span class="pill" style="background:${c[0]};color:${c[1]}">${lbl}</span></button>`;
@@ -1279,40 +1290,44 @@ function spAnswers() {
   if (S.ui.ans) { const A = S.d.ANS; const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="spAns" data-v="">‹ ${sp("topics")}</button>`; if (!A) return back + loading();
     return `${back}<b style="font-size:16px">№${A.number} · ${esc(A.title)}</b>` + A.images.map((u) => u ? `<img src="${esc(u)}" style="width:100%;border-radius:10px;border:1px solid #E3E5E9">` : "").join(""); }
   const D = S.d.AL; if (!D) return loading();
+  const chips = childChips();
   const q = (S.ui.aq || "").trim().toLowerCase();
   const items = D.items.filter((x) => !q || String(x.number) === q || (x.title || "").toLowerCase().includes(q));
-  return `<input id="sp_aq" placeholder="${sp("search")}" value="${esc(S.ui.aq || "")}">${D.max ? `<div class="muted">${sp("openTill", D.max)}</div>` : ""}
+  return `${chips}<input id="sp_aq" placeholder="${sp("search")}" value="${esc(S.ui.aq || "")}">${D.max ? `<div class="muted">${sp("openTill", D.max)}</div>` : ""}
     ${items.length ? items.map((x) => `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spAns" data-v="${x.number}"><span class="muted" style="width:34px;font-weight:600">№${x.number}</span><b style="flex:1">${esc(x.title)}</b><span class="acc" style="font-size:13px">${x.pages} стр. ›</span></button>`).join("") : `<div class="muted">${sp("noAnswers")}</div>`}`;
 }
 function spVideos() {
   const D = S.d.VL; if (!D) return loading();
+  const chips = childChips();
   const q = (S.ui.vq || "").trim().toLowerCase();
   const items = D.items.filter((x) => !q || String(x.number) === q || (x.title || "").toLowerCase().includes(q));
-  return `<input id="sp_vq" placeholder="${sp("search")}" value="${esc(S.ui.vq || "")}">
+  return `${chips}<input id="sp_vq" placeholder="${sp("search")}" value="${esc(S.ui.vq || "")}">
     ${items.length ? items.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;opacity:${x.open ? 1 : 0.6}"><span style="width:56px;height:40px;border-radius:8px;background:${x.open ? "#2563EB" : "#E3E5E9"};display:flex;align-items:center;justify-content:center;flex-shrink:0">${x.open ? '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"></path></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6673" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>'}</span>
       <span class="col" style="flex:1;gap:2px"><b>№${x.number} · ${esc(x.title)}</b>${x.open ? "" : `<span class="muted">${sp("locked")}</span>`}</span>${x.open ? `<button class="btn small" data-a="spWatch" data-v="${x.id}">${sp("watch")}</button>` : ""}</div>`).join("") : `<div class="muted">${sp("noVideos")}</div>`}`;
 }
 
-LOADERS.student = [async () => { await loadHome(); }, async () => { S.d.HW = await api("sHw"); }, async () => { S.d.AL = await api("sAnswers"); }, async () => { S.d.VL = await api("sVideos"); }, null];
-LOADERS.parent = [async () => { await loadSMe(); if (!S.d.me4.needOnboard && !S.d.me4.absences.length) await loadHome(); }, async () => { await loadSMe(); await loadHome(); S.d.P = await api("payState", { student_id: sid() }); }, null];
+LOADERS.student = [async () => { await loadHome(); }, async () => { if (!S.d.H) await loadHome(); S.d.HW = await spApi("sHw"); }, async () => { if (!S.d.H) await loadHome(); S.d.AL = await spApi("sAnswers"); }, async () => { if (!S.d.H) await loadHome(); S.d.VL = await spApi("sVideos"); }, null];
+LOADERS.parent = [async () => { await loadSMe(); if (!S.d.me4.needOnboard && !S.d.me4.absences.length) await loadHome(); }, async () => { await loadSMe(); await loadHome(); S.d.P = await spApi("payState", { student_id: sid() }); }, null];
 
 Object.assign(ACT, {
-  spSub: async (v) => { S.ui.sub = v || null; render(); if (v === "pay") await run(async () => { S.d.P = await api("payState", { student_id: sid() }); render(); }); },
+  spSub: async (v) => { S.ui.sub = v || null; render(); if (v === "pay") await run(async () => { S.d.P = await spApi("payState", { student_id: sid() }); render(); }); },
   spDay: async (v) => { S.d.selDay4 = v; S.keepScroll = true; render(); },
   spMonth: async (v) => { const nm = ymAdd(S.d.H.month, Number(v)); if (nm < "2026-09" || nm > S.d.H.today.slice(0, 7)) return; await run(async () => { await loadHome(nm); S.d.selDay4 = nm === S.d.H.today.slice(0, 7) ? S.d.H.today : nm + "-01"; render(); }); },
-  spChild: async (v) => { S.d.child = v; S.d.H = null; S.d.P = null; render(); await run(async () => { await loadHome(); if (S.tab === 1) S.d.P = await api("payState", { student_id: sid() }); render(); }); },
-  spReq: async () => run(async () => { await api("payRequest", { student_id: sid() }); S.ui.reqAgain = false; S.d.P = await api("payState", { student_id: sid() }); render(); }, t("sent")),
+  spGroup: async (v) => { S.d.grp = v; S.ui = {}; S.d.selDay4 = null; render();
+    await run(async () => { await loadHome(); const l = LOADERS[S.view] && LOADERS[S.view][S.tab]; if (l && S.tab) await l(); S.keepScroll = true; render(); }); },
+  spChild: async (v) => { S.d.child = v; S.d.grp = null; S.d.H = null; S.d.P = null; render(); await run(async () => { await loadHome(); if (S.tab === 1) S.d.P = await spApi("payState", { student_id: sid() }); render(); }); },
+  spReq: async () => run(async () => { await api("payRequest", { student_id: sid() }); S.ui.reqAgain = false; S.d.P = await spApi("payState", { student_id: sid() }); render(); }, t("sent")),
   spReqAgain: async () => { S.ui.reqAgain = true; render(); },
   spPayUp: async (v, el) => { const f = document.getElementById("pay_file").files[0]; if (!f) return toast(sp("shot") + "?", true); el.disabled = true; const data = await fileB64(f);
-    await run(async () => { await api("payUpload", { student_id: sid(), amount: val("pay_amount"), data }); S.d.P = await api("payState", { student_id: sid() }); render(); }, t("sent")); el.disabled = false; },
-  spHwTg: async () => run(async () => { await api("sHwTgStart", { number: Number(S.ui.hwTopic) }); toast("Бот ждёт фото — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
+    await run(async () => { await api("payUpload", { student_id: sid(), amount: val("pay_amount"), data }); S.d.P = await spApi("payState", { student_id: sid() }); render(); }, t("sent")); el.disabled = false; },
+  spHwTg: async () => run(async () => { await spApi("sHwTgStart", { number: Number(S.ui.hwTopic) }); toast("Бот ждёт фото — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
   spPayTg: async () => run(async () => { await api("payTgStart", { student_id: sid(), amount: val("pay_amount") }); toast("Бот ждёт скриншот — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
-  spTopic: async (v) => { S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await api("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await api("sHw"); render(); }); },
+  spTopic: async (v) => { S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await spApi("sHw"); render(); }); },
   spHwSend: async (v, el) => { const fs = [...(document.getElementById("hw_files").files || [])]; if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true;
     const files = []; for (const f of fs) files.push(await fileB64(f));
-    await run(async () => { await api("sHwUpload", { number: Number(S.ui.hwTopic), files }); S.d.HT = await api("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
-  spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await api("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
-  spWatch: async (v) => run(async () => { const r = await api("sVideoSend", { student_id: sid(), topic_id: v });
+    await run(async () => { await spApi("sHwUpload", { number: Number(S.ui.hwTopic), files }); S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
+  spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await spApi("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
+  spWatch: async (v) => run(async () => { const r = await spApi("sVideoSend", { student_id: sid(), topic_id: v });
     toast(r.mode === "again" ? "Видео уже в чате с ботом — бот показал, где оно" : r.mode === "updated" ? "Методист обновил видео — отправлена новая версия" : sp("videoSent"));
     if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 1200); }),
   spAny: async () => { S.ui.anyTime = !S.ui.anyTime; const a = val("ob_first"), b = val("ob_patr"); render(); document.getElementById("ob_first").value = a; document.getElementById("ob_patr").value = b; },
