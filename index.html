@@ -1232,7 +1232,7 @@ function payBlock4() {
       <button class="btn ghost" data-a="spPayUp">${sp("sendCheck")}</button>
       <button class="btn ghost small" data-a="spReqAgain">${sp("again")}</button></div>`;
   const ST = { pending: [sp("onCheck"), "#FEF3C7", "#92400E"], confirmed: [sp("confirmed"), "#DCFCE7", "#166534"], rejected: [sp("rejected"), "#FEE2E2", "#991B1B"] };
-  const hist = P.history.length ? `<div class="h">${sp("history")}</div>` + P.history.map((h) => `<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><span class="col" style="gap:2px"><b>${fmt(h.amount)} сум <span style="font-size:12px;color:${h.purpose === "fine" ? "#B91C1C" : "#1D4ED8"}">· ${PURP(h.purpose)}</span></b><span class="muted">${esc(h.created_at.slice(0, 10))}</span></span><span class="pill" style="background:${ST[h.status][1]};color:${ST[h.status][2]}">${ST[h.status][0]}</span></div>`).join("") : "";
+  const hist = P.history.length ? `<div class="h">${sp("history")}${isParentView() && P.child ? " — " + esc(P.child) : ""}</div>` + P.history.map((h) => `<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><span class="col" style="gap:2px"><b>${fmt(h.amount)} сум <span style="font-size:12px;color:${h.purpose === "fine" ? "#B91C1C" : "#1D4ED8"}">· ${PURP(h.purpose)}</span></b>${isParentView() && P.child ? `<span style="font-size:13px">${esc(P.child)}${P.groupNames && P.groupNames.length ? " · " + esc(P.groupNames.join(", ")) : ""}</span>` : ""}<span class="muted">${esc(h.created_at.slice(0, 10))}</span></span><span class="pill" style="background:${ST[h.status][1]};color:${ST[h.status][2]}">${ST[h.status][0]}</span></div>`).join("") : "";
   return step + hist;
 }
 function payView4() {
@@ -1654,7 +1654,7 @@ function o4Home() {
     </div>`).join("");
   return `
     <div class="tiles">
-      <div class="tile"><span class="l">Ученики</span><span class="v">${H.students}</span></div>
+      <div class="tile"><span class="l">Ученики: платные / бесплатные</span><span class="v"><span class="ok">${H.students - (H.free || 0)}</span> <span class="muted">/</span> <span style="color:#7C3AED">${H.free || 0}</span></span></div>
       <div class="tile"><span class="l">Сотрудники</span><span class="v">${H.staff}</span></div>
       <div class="tile"><span class="l">Выручка · ${esc(MONTHS[S.lang][Number(H.month.slice(5)) - 1])}</span><span class="v ok" style="font-size:18px">${fmt(H.revenue)}</span></div>
       <div class="tile"><span class="l">Чистыми</span><span class="v" style="font-size:18px;color:${H.net < 0 ? "#B91C1C" : "#16181D"}">${H.net < 0 ? "−" : ""}${fmt(Math.abs(H.net))}</span></div>
@@ -1715,9 +1715,18 @@ function o4Sal() {
       ${open ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:8px">
         <div class="muted" style="font-weight:600">Новый формат зарплаты</div>
         ${[["fixed", "Фикса (сумма в месяц)"], ["percent_all", "% от поступлений всех учеников"], ["percent", "% от поступлений учеников преподавателя"]].map(([id, lb]) => `<button class="btn small ${k === id ? "" : "ghost"}" style="text-align:left" data-a="o4Kind" data-v="${id}">${lb}</button>`).join("")}
-        <div class="row"><input id="os_val" placeholder="${k === "fixed" ? "Сумма" : "Процент"}" inputmode="decimal"><input id="os_from" type="month" value="${tkToday().slice(0, 7)}"></div>
+        <div class="row"><input id="os_val" placeholder="${k === "fixed" ? "Сумма" : "Процент"}" inputmode="decimal"><input id="os_from" type="date" value="${tkToday()}"></div>
         <button class="btn" data-a="o4PaySet" data-v="${p.id}">Отправить на одобрение</button>
-      </div>` : `<button class="btn ghost small" data-a="o4SalOpen" data-v="${p.id}">Изменить формат</button>`}
+      </div>` : ""}
+      ${p.waiting && p.waiting.length ? p.waiting.map((w) => `<div class="muted" style="color:#9D174D">Выдача ${fmt(w.amount)} сум${w.given_on ? " от " + esc(fmtShort(w.given_on)) : ""} — ждёт согласия владельцев</div>`).join("") : ""}
+      ${S.ui.ogive === p.id ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:8px">
+        <div class="muted" style="font-weight:600">Выдать зарплату за ${esc(ymName(p.cur.month))}</div>
+        <div class="row"><input id="og_amt" placeholder="Сумма" inputmode="numeric"><button class="btn ghost small" data-a="o4GiveAll" data-v="${p.cur.full != null ? Math.max(0, p.cur.full - p.cur.given) : 0}">Полностью</button></div>
+        <label class="f">Дата выдачи<input id="og_date" type="date" value="${tkToday()}" max="${tkToday()}"></label>
+        <button class="btn green" data-a="o4Give" data-v="${p.id}" data-m="${p.cur.month}">На согласие владельцам</button>
+      </div>` : ""}
+      ${S.ui.os === p.id || S.ui.ogive === p.id ? "" : `<div class="row"><button class="btn ghost small" style="flex:1" data-a="o4SalOpen" data-v="${p.id}">⚙ Условие</button><button class="btn small" style="flex:1;background:#15803D" data-a="o4GiveOpen" data-v="${p.id}">💵 Выдать ЗП</button></div>`}
+      ${p.hist && p.hist.length ? `<div class="muted" style="font-weight:600;margin-top:4px">История выплат</div>` + p.hist.map((x) => `<div class="kv" style="font-size:13px"><span class="col" style="gap:1px"><span>${esc(fmtShort(x.given_at.slice(0, 10)))} ${x.given_at.slice(0, 4)} · за ${esc(ymName(x.month))}</span><span class="muted">Условие: ${esc(x.rule || "не задано")}</span></span><b style="white-space:nowrap">${fmt(x.amount)}</b></div>`).join("") : ""}
     </div>`; }).join("");
   return o4Cards() + `<input id="osq" placeholder="Поиск сотрудника" value="${esc(S.d.osq || "")}">${list}`;
 }
@@ -1768,9 +1777,18 @@ Object.assign(ACT, {
   o4Subj: async () => run(async () => { await api("oSubjectAdd", { name: val("os_name") }); await loadO4Home(); S.keepScroll = true; render(); }, t("sent")),
   o4OwnAdd: async () => run(async () => { const r = await api("ownerInvite", { last_name: val("oi_last"), first_name: val("oi_first"), phone: val("oi_phone"), percent: val("oi_pct").replace(",", ".") }); S.ui.ownAdd = false; await loadO4Home(); render(); toast(r.status === "approved" ? "Владелец добавлен" : "Отправлено на одобрение"); }),
   o4Month: async (v) => { S.ui.fm = v || null; S.d.OF1 = null; render(); if (v) await run(async () => { S.d.OF1 = await api("oFinMonth", { month: v }); render(); }); },
-  o4SalOpen: async (v) => { S.ui.os = S.ui.os === v ? null : v; S.ui.okind = "fixed"; S.keepScroll = true; render(); },
+  o4SalOpen: async (v) => { S.ui.os = S.ui.os === v ? null : v; S.ui.ogive = null; S.ui.okind = "fixed"; S.keepScroll = true; render(); },
+  o4GiveOpen: async (v) => { S.ui.ogive = S.ui.ogive === v ? null : v; S.ui.os = null; S.keepScroll = true; render(); },
+  o4GiveAll: async (v) => { const e = document.getElementById("og_amt"); if (e) e.value = fmt(v); },
+  o4Give: async (v, el) => {
+    const d = val("og_date");
+    if (d && d > tkToday()) return toast("Дата выдачи не может быть в будущем", true);
+    el.disabled = true;
+    await run(async () => { const r = await api("aSalaryGive", { person_id: v, amount: val("og_amt"), month: el.dataset.m, given_on: d }); S.ui.ogive = null; await loadO4Staff(); S.keepScroll = true; render(); toast(r.status === "approved" ? "Выдано ✓" : "Отправлено на согласие владельцам"); });
+    el.disabled = false;
+  },
   o4Kind: async (v) => { const x = val("os_val"), f = val("os_from"); S.ui.okind = v; S.keepScroll = true; render(); document.getElementById("os_val").value = x; document.getElementById("os_from").value = f; },
-  o4PaySet: async (v) => run(async () => { const f = val("os_from"); const r = await api("ownerPaySet", { teacher_id: v, kind: S.ui.okind || "fixed", value: val("os_val"), valid_from: f ? f + "-01" : null }); S.ui.os = null; await loadO4Staff(); S.keepScroll = true; render(); toast(r.status === "approved" ? "Сохранено" : "Отправлено на одобрение"); }),
+  o4PaySet: async (v) => run(async () => { const f = val("os_from"); const r = await api("ownerPaySet", { teacher_id: v, kind: S.ui.okind || "fixed", value: val("os_val"), valid_from: f || null }); S.ui.os = null; await loadO4Staff(); S.keepScroll = true; render(); toast(r.status === "approved" ? "Сохранено" : "Отправлено на одобрение"); }),
   o4BOpen: async (v) => { S.ui.ob = S.ui.ob === v ? null : v; S.keepScroll = true; render(); },
   o4Status: async (v, el) => { const s = el.dataset.s; if (s === "deleted" && !confirm("Удалить пользователя?")) return; await run(async () => { await api("personStatus", { id: v, status: s, reason: val("reason_" + v) }); S.ui.ob = null; await loadO4Block(); S.keepScroll = true; render(); }, t("sent")); },
   o4LMonth: async (v) => { const nm = ymAdd(S.d.OJ.month, Number(v)); if (nm < "2026-09" || nm > S.d.OJ.today.slice(0, 7)) return; await run(async () => { await loadO4Log(nm); render(); }); },
@@ -2006,14 +2024,14 @@ function fiHome() {
       <div class="row between"><b style="font-size:16px">${fmt(x.amount)} сум <span class="pill" style="background:${PURP_C(x.purpose)[0]};color:${PURP_C(x.purpose)[1]}">${PURP_L(x.purpose)}</span></b>${x.screenshot_url ? `<a href="${esc(x.screenshot_url)}" target="_blank" style="font-weight:600">Скриншот ›</a>` : ""}</div>
       <div>${esc(x.student && x.student.full_name)}</div><div class="muted">${esc(x.uploader && x.uploader.full_name)} · ${esc(fmtDT(x.created_at))}${x.card ? " · " + esc(x.card) : ""}</div>
       <div class="row"><button class="btn green" style="flex:1" data-a="fiPayOk" data-v="${x.id}">Подтвердить</button><button class="btn red" data-a="fiPayNo" data-v="${x.id}">Отклонить</button></div></div>`).join("");
-  const debt = H.debtors.map((d) => `<button class="card" style="flex-direction:row;justify-content:space-between;align-items:center;border:1.5px solid ${d.color === "red" ? "#FCA5A5" : "#FCD34D"};background:${d.color === "red" ? "#FEF2F2" : "#FFFBEB"};text-align:left;color:#16181D" data-a="fiFindStud" data-v="${esc(d.full_name)}"><b>${esc(d.full_name)}</b><b style="color:${d.color === "red" ? "#B91C1C" : "#92400E"}">${minus(d.balance)}</b></button>`).join("");
+  const debt = H.debtors.map((d) => `<button class="card" style="flex-direction:row;justify-content:space-between;align-items:center;border:1.5px solid ${d.color === "red" ? "#FCA5A5" : "#FCD34D"};background:${d.color === "red" ? "#FEF2F2" : "#FFFBEB"};text-align:left;color:#16181D" data-a="fiFindStud" data-v="${esc(d.full_name)}"><b>${esc(d.full_name)}</b><span class="col" style="gap:2px;align-items:flex-end"><b style="color:${d.color === "red" ? "#B91C1C" : "#92400E"}">${minus(d.balance)}</b><span class="muted" style="font-size:11px">🤖 ${d.reminded ? esc(fmtDT(d.reminded)) : "ещё не напоминал"}</span></span></button>`).join("");
   return `<div class="tiles">${tile("Приход сегодня", "+" + fmt(H.income), "#15803D")}${tile("Штрафы сегодня", "+" + fmt(H.fines), "#92400E")}${tile("Расход сегодня", "−" + fmt(H.expense), "#B91C1C")}${tile("В кассе", minus(H.cash), "#16181D")}</div>
     <div class="row"><button class="btn green" style="flex:1" data-a="fiForm" data-v="in">+ Приход</button><button class="btn red" style="flex:1" data-a="fiForm" data-v="out">− Расход</button></div>
     ${fiForm(H.cards)}
     ${H.requests.length ? `<div class="h">Запросы реквизитов <span class="muted">(${H.requests.length})</span></div>${reqs}` : ""}
     ${H.payments.length ? `<div class="h ok">Оплаты — подтвердите <span class="muted">(${H.payments.length})</span></div>${pays}` : ""}
     <div class="h">Должники и низкий баланс <span class="muted">(${H.debtors.length})</span></div>
-    <div class="muted">Жёлтый — меньше 100 000 · красный — долг. Ученики на гранте не показываются.</div>
+    <div class="muted">Жёлтый — меньше 100 000 · красный — долг. Бот сам напоминает ученику и родителям в 10:00: долг — каждый день, меньше 100 000 — раз в 3 дня. Ученики на гранте не показываются.</div>
     ${debt || `<div class="muted">Должников нет</div>`}`;
 }
 
