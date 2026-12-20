@@ -1532,7 +1532,8 @@ function a4Sal() {
           <span style="font-weight:700;white-space:nowrap;color:${done ? "#15803D" : "#16181D"}">${fmt(p.given)} / ${full == null ? "—" : fmt(full)}</span></button>
         ${p.waiting && p.waiting.length ? `<div class="muted" style="color:#9D174D">Ждёт одобрения владельцев: ${p.waiting.map((x) => fmt(x)).join(", ")}</div>` : ""}
         ${p.pending.length ? `<div class="muted" style="color:#92400E">Ждёт подтверждения сотрудником: ${p.pending.map((x) => fmt(x.amount)).join(", ")}</div>` : ""}
-        ${open ? `<div class="row" style="border-top:1px solid #ECEEF1;padding-top:8px"><input id="sal_${p.id}" placeholder="Сумма" inputmode="numeric" value="${full != null && full > p.given ? fmt(full - p.given) : ""}"><button class="btn" data-a="a4Give" data-v="${p.id}">Отправить владельцам</button></div>` : ""}
+        ${open ? `<div class="row" style="border-top:1px solid #ECEEF1;padding-top:8px"><input id="sal_${p.id}" placeholder="Сумма" inputmode="numeric" value="${full != null && full > p.given ? fmt(full - p.given) : ""}"><button class="btn" data-a="a4Give" data-v="${p.id}">Отправить владельцам</button></div>
+          ${full != null && full > p.given ? `<button class="btn green small" data-a="a4GiveAll" data-v="${p.id}" data-s="${full - p.given}">💵 Выдать всю ЗП (остаток ${fmt(full - p.given)})</button>` : ""}` : ""}
       </div>`; }).join("") : `<div class="muted">Сотрудников пока нет</div>`}`;
 }
 
@@ -1783,6 +1784,7 @@ Object.assign(ACT, {
   a4SMonth: async (v) => { S.d.smonth = ymAdd(S.d.AS.month, Number(v)); S.d.AS = null; render(); await run(async () => { await loadA4Sal(); render(); }); },
   a4SalOpen: async (v) => { S.ui.sal = S.ui.sal === v ? null : v; S.keepScroll = true; render(); },
   a4Give: async (v) => { const a = val("sal_" + v); if (!confirm(`Отправить владельцам на одобрение выдачу ${a} сум?`)) return; await run(async () => { const r = await api("aSalaryGive", { person_id: v, amount: a, month: S.d.AS.month }); S.ui.sal = null; await loadA4Sal(); S.keepScroll = true; render(); toast(r.status === "approved" ? "Одобрено — сотрудник получит сообщение" : "Отправлено владельцам на одобрение"); }); },
+  a4GiveAll: async (v, el) => { const i = document.getElementById("sal_" + v); if (i) i.value = fmt(Number(el.dataset.s)); return ACT.a4Give(v); },
   a4MyOk: async (v) => run(async () => { await api("tSalaryOk", { id: v }); await loadA4Sal(); render(); }, t("sent")),
   a4Room: async (v) => { const cur = S.ui.room ?? ((S.d.refs.groups.find((y) => y.id === S.ui.group) || {}).room || ""); if (cur === v) S.ui.roomRen = !S.ui.roomRen; else { S.ui.room = v; S.ui.roomRen = false; } S.ui.roomNew = false; a4Keep(); render(); a4Restore(); },
   a4RoomNew: async () => { S.ui.roomNew = !S.ui.roomNew; S.ui.roomRen = false; a4Keep(); render(); a4Restore(); },
@@ -1951,6 +1953,23 @@ function o4Home() {
       <div class="muted">предложил: ${esc(a.by)} · ${esc(a.created_at.slice(0, 10))}</div>
       ${a.iVoted ? `<div class="muted ok" style="font-weight:600">Вы одобрили — ждём остальных владельцев</div>` : `<div class="row"><button class="btn green" style="flex:1" data-a="o4Vote" data-v="${a.id}" data-t="${a.type}" data-y="1">Одобрить</button><button class="btn red" data-a="o4Vote" data-v="${a.id}" data-t="${a.type}" data-y="">Отклонить</button></div>`}
     </div>`).join("") : `<div class="muted">Нет заявок на одобрение</div>`;
+
+  return `
+    <div class="tiles">
+      <div class="tile"><span class="l">Ученики: платные / бесплатные</span><span class="v"><span class="ok">${H.students - (H.free || 0)}</span> <span class="muted">/</span> <span style="color:#7C3AED">${H.free || 0}</span></span></div>
+      <div class="tile"><span class="l">Выручка · ${esc(MONTHS[S.lang][Number(H.month.slice(5)) - 1])}</span><span class="v ok" style="font-size:18px">${fmt(H.revenue)}</span></div>
+      <div class="tile"><span class="l">Чистыми</span><span class="v" style="font-size:18px;color:${H.net < 0 ? "#B91C1C" : "#16181D"}">${H.net < 0 ? "−" : ""}${fmt(Math.abs(H.net))}</span></div>
+    </div>
+    <div class="h">Одобрения ${H.approvals.length ? `<span class="muted">(${H.approvals.length})</span>` : ""}</div>${appr}
+    <div class="h">Предметы</div>
+    <div class="card"><div style="font-size:15px">${H.subjects.map((x) => esc(x.name)).join(" · ") || "—"}</div>
+      <div class="row"><input id="os_name" placeholder="Новый предмет"><button class="btn" data-a="o4Subj">+</button></div></div>
+`;
+}
+
+// ---------- Финансы ----------
+function o4PricesOwners() {
+  const H = S.d.OH; if (!H) return loading();
   const fmts = H.formats.map((f) => `<div class="card">
       <div class="row between"><b>${esc(f.name)}</b><b>${f.price == null ? "цена не задана" : fmt(f.price) + " сум"}</b></div>
       ${f.pending != null ? `<div class="muted" style="color:#92400E">Ждёт одобрения: ${fmt(f.pending)} сум</div>` : ""}
@@ -1958,23 +1977,12 @@ function o4Home() {
         <div class="row"><button class="btn small" style="flex:1" data-a="o4Price" data-v="${f.id}">Отправить на одобрение</button><button class="btn ghost small" data-a="o4PriceOpen" data-v="">Отмена</button></div>`
         : `<button class="btn ghost small" data-a="o4PriceOpen" data-v="${f.id}">Изменить цену</button>`}
     </div>`).join("");
-  return `
-    <div class="tiles">
-      <div class="tile"><span class="l">Ученики: платные / бесплатные</span><span class="v"><span class="ok">${H.students - (H.free || 0)}</span> <span class="muted">/</span> <span style="color:#7C3AED">${H.free || 0}</span></span></div>
-      <div class="tile"><span class="l">Сотрудники</span><span class="v">${H.staff}</span></div>
-      <div class="tile"><span class="l">Выручка · ${esc(MONTHS[S.lang][Number(H.month.slice(5)) - 1])}</span><span class="v ok" style="font-size:18px">${fmt(H.revenue)}</span></div>
-      <div class="tile"><span class="l">Чистыми</span><span class="v" style="font-size:18px;color:${H.net < 0 ? "#B91C1C" : "#16181D"}">${H.net < 0 ? "−" : ""}${fmt(Math.abs(H.net))}</span></div>
-    </div>
-    <div class="h">Одобрения ${H.approvals.length ? `<span class="muted">(${H.approvals.length})</span>` : ""}</div>${appr}
-    <div class="h">Виды занятий и цены</div>
+  return `    <div class="h">Виды занятий и цены</div>
     <div class="muted">Новая цена начнёт действовать после одобрения всеми владельцами.</div>
     ${fmts}
     ${S.ui.fmtAdd ? `<div class="card"><input id="of_name" placeholder="Название: например, Мини-группа"><input id="of_amount" placeholder="Цена в месяц (можно позже)" inputmode="numeric">
         <div class="row"><button class="btn" style="flex:1" data-a="o4FmtAdd">Добавить</button><button class="btn ghost" data-a="o4Toggle" data-v="fmtAdd">Отмена</button></div></div>`
       : `<button class="btn dash" data-a="o4Toggle" data-v="fmtAdd">+ Вид занятий</button>`}
-    <div class="h">Предметы</div>
-    <div class="card"><div style="font-size:15px">${H.subjects.map((x) => esc(x.name)).join(" · ") || "—"}</div>
-      <div class="row"><input id="os_name" placeholder="Новый предмет"><button class="btn" data-a="o4Subj">+</button></div></div>
     <div class="h">Владельцы</div>
     ${H.owners.map((w) => `<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center"><b>${esc(w.full_name)}</b><b>${w.percent}%</b></div>`).join("")}
     ${S.ui.ownAdd ? `<div class="card"><div class="muted">Новый владелец появится после одобрения всеми владельцами.</div>
@@ -1982,8 +1990,6 @@ function o4Home() {
         <div class="row"><button class="btn" style="flex:1" data-a="o4OwnAdd">Отправить на одобрение</button><button class="btn ghost" data-a="o4Toggle" data-v="ownAdd">Отмена</button></div></div>`
       : `<button class="btn dash" data-a="o4Toggle" data-v="ownAdd">+ Добавить владельца</button>`}`;
 }
-
-// ---------- Финансы ----------
 function o4Fin() {
   if (S.ui.fm) {
     const F = S.d.OF1, bk = `<button class="btn ghost small" style="align-self:flex-start" data-a="o4Month" data-v="">‹ Месяцы</button>`;
@@ -1999,7 +2005,7 @@ function o4Fin() {
       ${F.items.length ? F.items.map((x) => `<div class="card" style="flex-direction:row;justify-content:space-between;align-items:center;gap:10px"><span class="col" style="gap:2px"><span style="font-size:14px">${esc(x.comment)}</span><span class="muted">${esc(fmtShort(x.date))}</span></span><b style="white-space:nowrap;color:${x.kind === "in" ? "#15803D" : "#B91C1C"}">${x.kind === "in" ? "+" : "−"} ${fmt(x.amount)}</b></div>`).join("") : `<div class="muted">Нет движения</div>`}`;
   }
   const M = S.d.OF; if (!M) return loading();
-  return M.months.map((m) => `<button class="card" style="border:0;text-align:left;color:#16181D" data-a="o4Month" data-v="${m.month}">
+  return o4PricesOwners() + `<div class="h">По месяцам</div>` + M.months.map((m) => `<button class="card" style="border:0;text-align:left;color:#16181D" data-a="o4Month" data-v="${m.month}">
       <div class="row between"><b style="font-size:16px">${esc(ymName(m.month))}</b><span class="acc" style="font-weight:600">›</span></div>
       <div class="kv"><span>Выручка</span><b class="ok">${fmt(m.revenue)}</b></div>
       <div class="kv"><span>Чистыми</span><b style="color:${m.net < 0 ? "#B91C1C" : "#16181D"}">${m.net < 0 ? "−" : ""}${fmt(Math.abs(m.net))}</b></div></button>`).join("");
@@ -2072,7 +2078,7 @@ async function loadO4Home() { S.d.OH = await api("oHome"); }
 async function loadO4Staff() { S.d.OS = await api("oStaff", { q: S.d.osq || "" }); }
 async function loadO4Block() { S.d.OB = await api("oPeople", { q: S.d.obq || "" }); }
 async function loadO4Log(month, date) { S.d.OJ = await api("oJournal", { month, date: date || (month ? null : tkToday()) }); }
-LOADERS.owner = [() => loadO4Home(), async () => { S.d.OF = await api("oFinMonths"); }, async () => { await Promise.all([loadO4Staff(), (async () => { S.d.OC = await api("oCards"); })()]); }, () => loadO4Block(), async () => { S.d.fb = (await api("ownerFeedback")).items; }, () => loadO4Log()];
+LOADERS.owner = [() => loadO4Home(), async () => { await Promise.all([(async () => { S.d.OF = await api("oFinMonths"); })(), S.d.OH ? null : loadO4Home()]); }, async () => { await Promise.all([loadO4Staff(), (async () => { S.d.OC = await api("oCards"); })()]); }, () => loadO4Block(), async () => { S.d.fb = (await api("ownerFeedback")).items; }, () => loadO4Log()];
 
 Object.assign(ACT, {
   o4Vote: async (v, el) => { const yes = !!el.dataset.y; if (!yes && !confirm("Отклонить?")) return; await run(async () => { const r = await api("oVote", { id: v, type: el.dataset.t, yes }); await loadO4Home(); render(); toast(r.status === "approved" ? "Одобрено всеми — готово" : r.status === "rejected" ? "Отклонено" : "Ваш голос учтён"); }); },
