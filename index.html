@@ -1384,13 +1384,14 @@ function a4Home() {
       <div class="kv"><span>Ученик</span><span>${esc(prettyPhone(g.phone))}</span></div>
       <div class="kv"><span>Родитель${g.parent_name ? " · " + esc(g.parent_name) : ""}</span><a href="tel:+${esc(g.parent_phone)}" style="font-weight:600">${esc(prettyPhone(g.parent_phone))}</a></div>
       ${g.source ? `<div class="kv"><span>Откуда узнал</span><span>${esc(g.source)}</span></div>` : ""}
-      ${!S.roles.includes("admin") ? "" : S.ui.pick === g.id ? `<div class="col"><div class="muted ok" style="font-weight:600">Выберите группу:</div>${r.groups.length ? groupOpts(g.id) : `<div class="muted bad">Сначала создайте группу</div>`}<button class="btn ghost small" data-a="pick" data-v="">Отмена</button></div>`
+      ${!S.roles.includes("admin") ? "" : S.ui.pick === g.id ? `<div class="col"><button class="btn ${S.ui.regGrant ? "green" : "ghost"} small" style="display:flex;justify-content:space-between" data-a="a4RegGrant"><span>🎁 Грант</span><span>${S.ui.regGrant ? "включён — учится бесплатно" : "выключен"}</span></button><div class="muted ok" style="font-weight:600">Выберите группу:</div>${r.groups.length ? groupOpts(g.id) : `<div class="muted bad">Сначала создайте группу</div>`}<button class="btn ghost small" data-a="pick" data-v="">Отмена</button></div>`
         : `<div class="row"><button class="btn green" style="flex:1" data-a="pick" data-v="${g.id}">Родитель подтвердил</button><button class="btn red" data-a="a4RegNo" data-v="${g.id}">Отклонить</button></div>`}
     </div>`).join("")}
 
     ${h.transfers.length ? sec("Трансферы", h.transfers.length) + h.transfers.map((x) => `<div class="card yellow-card">
       <b>${esc(x.student && x.student.full_name)}</b><div class="muted">${esc(x.fromg && x.fromg.name)} → ${esc(x.tog && x.tog.name)} · ${esc(x.by && x.by.full_name)}</div>
       <div class="row"><button class="btn green" style="flex:1" data-a="a4TrOk" data-v="${x.id}">Подтвердить</button><button class="btn red" data-a="a4TrNo" data-v="${x.id}">Отклонить</button></div></div>`).join("") : ""}
+    ${a4Stats()}
 
 `;
 }
@@ -1411,7 +1412,7 @@ function a4Users() {
 function a4StudentRow(p) {
   const c = p.balance < 0 ? "red" : p.balance < 100000 ? "yellow" : "green", fr = p.status === "frozen";
   return `<button class="card" style="border:0;text-align:left;color:#16181D;${fr ? "opacity:.7" : ""}" data-a="a4Open" data-v="${p.id}">
-    <div class="row between"><b>${esc(p.full_name)}</b><span style="font-weight:700;color:${BAL4[c][1]}">${p.balance < 0 ? "−" : ""}${fmt(Math.abs(p.balance))}</span></div>
+    <div class="row between"><b>${esc(p.full_name)}</b>${p.is_grant ? `<span class="pill" style="background:#DCFCE7;color:#166534">грант</span>` : ""}</div>
     <span class="muted">${p.groups.length ? p.groups.map((g) => esc([g.name, g.schedule, g.room].filter(Boolean).join(" · "))).join("<br>") : "без группы"}${fr ? " · заморожен" : ""}</span></button>`;
 }
 function a4StaffRow(p) {
@@ -1428,12 +1429,12 @@ function a4StaffRow(p) {
       ${a4EditBlock(p, ["last_name", "first_name", "patronymic", "phone", "lang"])}
       ${a4StatusBlock(p)}</div>` : ""}</div>`;
 }
-function a4StatusBlock(p) {
+function a4StatusBlock(p, noDel) {
   const fr = p.status === "frozen";
   return `${fr && p.status_reason ? `<div class="muted">Причина: ${esc(p.status_reason)}</div>` : ""}
-    <input id="reason_${p.id}" placeholder="Причина (для заморозки или удаления)">
+    <input id="reason_${p.id}" placeholder="${noDel ? "Причина заморозки" : "Причина (для заморозки или удаления)"}">
     <div class="row"><button class="btn blue" style="flex:1" data-a="a4Status" data-v="${p.id}" data-s="${fr ? "active" : "frozen"}">${fr ? "Разморозить" : "Заморозить"}</button>
-    <button class="btn red" style="flex:1" data-a="a4Status" data-v="${p.id}" data-s="deleted">Удалить</button></div>`;
+    ${noDel ? "" : `<button class="btn red" style="flex:1" data-a="a4Status" data-v="${p.id}" data-s="deleted">Удалить</button>`}</div>`;
 }
 function a4AddStudent() {
   if (!S.ui.addU) return `<button class="btn dash" data-a="a4AddU">+ Добавить ученика или родителя</button>`;
@@ -1467,9 +1468,9 @@ function a4Student() {
       ${D.groups.length ? D.groups.map((g) => `<div style="font-size:14px">${esc(g.name)}${g.trial ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">пробный</span>` : ""}<br><span class="muted">${esc([g.schedule, g.room].filter(Boolean).join(" · "))}</span></div>`).join("") : `<div class="muted">Без группы</div>`}
       <div class="kv"><span>Телефон</span><a href="tel:+${esc(p.phone)}" style="font-weight:600">${esc(prettyPhone(p.phone))}</a></div>
       ${p.school_class ? `<div class="kv"><span>Класс</span><span>${esc(p.school_class)}</span></div>` : ""}
-      ${p.is_grant ? "" : `<div class="kv"><span>Баланс</span><b style="color:${BAL4[c][1]}">${D.balance < 0 ? "−" : ""}${fmt(Math.abs(D.balance))} сум</b></div>`}
       <button class="btn ${p.is_grant ? "green" : "ghost"} small" style="display:flex;justify-content:space-between" data-a="a4Grant" data-v="${p.id}" data-on="${p.is_grant ? "" : "1"}"><span>🎁 Грант</span><span>${p.is_grant ? "включён · выключить" : "выключен · включить"}</span></button>
       ${p.source ? `<div class="kv"><span>Откуда узнал</span><span>${esc(p.source)}</span></div>` : ""}
+      ${a4StudentActs(p, D)}
       ${a4EditBlock(p, ["last_name", "first_name", "phone", "school_class", "lang"])}
     </div>
     <div class="h">Родители</div>
@@ -1479,7 +1480,7 @@ function a4Student() {
       <div class="kv"><span>Когда звонить</span><span>${esc(x.call_time || "не указал")}</span></div>
       ${x.telegram_id ? "" : `<div class="muted">Ещё не заходил в приложение</div>`}
       ${a4EditBlock(x, ["last_name", "first_name", "patronymic", "phone", "call_time", "lang"])}</div>`).join("") : `<div class="muted">Не указаны</div>`}
-    <div class="card">${a4StatusBlock(p)}</div>`;
+    <div class="card">${a4StatusBlock(p, true)}</div>`;
 }
 
 // ---------- ЗП ----------
@@ -1500,36 +1501,97 @@ function a4Sal() {
       </div>`; }).join("") : `<div class="muted">Сотрудников пока нет</div>`}`;
 }
 
-// ---------- Группы ----------
+// ---------- Группы (v30: предметы → таблица, фильтры, поиск, посещаемость) ----------
+const gAutoName = (days, start) => {
+  if (!days.length || !/^\d{2}:\d{2}/.test(start || "")) return "";
+  const d = [...new Set(days.map(Number))].sort().join(",");
+  return (d === "1,3,5" ? "Н-" : d === "2,4,6" ? "Ч-" : "Д-") + String(start).slice(0, 5).replace(/^0(\d):/, "$1:");
+};
+const gStart = (g) => (g.start_time || "").slice(0, 5).replace(/^0(\d):/, "$1:") || "—";
+const gDays = (g) => (g.days && g.days.length ? g.days.map((d) => WD[S.lang][d - 1]).join("/") : "дни не заданы");
+function a4GroupSearch() {
+  const F = S.d.AF;
+  return `<div class="card" style="gap:8px">
+    <input id="afq" placeholder="🔍 Найти ученика: имя, фамилия или телефон" value="${esc(S.d.afq || "")}">
+    ${(S.d.afq || "").trim().length < 2 ? `<div class="muted">Ищет по ученику и родителям: имя, фамилия, номер телефона</div>` : !F ? loading()
+      : F.length ? F.map((x) => `<button style="border:1px solid #ECEEF1;border-radius:10px;background:#F7F9FC;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;color:#16181D;min-height:52px" data-a="a4Open" data-v="${x.id}">
+          <span class="col" style="gap:2px;min-width:0"><b style="font-size:14px">${esc(x.full_name)}</b><span class="muted">${esc([prettyPhone(x.phone), x.parent].filter(Boolean).join(" · "))}</span></span>
+          <span class="col" style="gap:2px;align-items:flex-end;white-space:nowrap">${x.groups.length ? x.groups.map((g) => `<b style="font-size:13px;color:#2563EB">${esc(g.name)} ›</b><span class="muted" style="font-size:11px">${esc(g.teacher)}</span>`).join("") : `<span class="muted">без группы ›</span>`}</span></button>`).join("")
+      : `<div class="muted" style="text-align:center">Никого не нашли</div>`}
+  </div>`;
+}
 function a4Groups() {
   const r = S.d.refs; if (!r) return loading();
   if (S.ui.group) return a4GroupEdit();
-  return `<button class="btn dash" data-a="group" data-v="new">+ Новая группа</button>
-    ${r.groups.length ? "" : `<div class="muted">Групп пока нет</div>`}
-    ${r.groups.map((x) => `<button class="card" style="border:0;text-align:left;color:#16181D" data-a="group" data-v="${x.id}">
-      <div class="row between"><b style="font-size:16px">${esc(x.name)}</b><span class="row" style="gap:4px">${chip4(x.chips.green, "green")}${chip4(x.chips.yellow, "yellow")}${chip4(x.chips.red, "red")}</span></div>
-      <div class="muted">${[x.days && x.days.length ? x.schedule : x.time, x.room, x.teacher].filter(Boolean).map(esc).join(" · ") || "расписание не задано"}</div>
-    </button>`).join("")}`;
+  const add = `<button class="btn dash" data-a="group" data-v="new">+ Добавить группу</button>`;
+  if (!S.ui.gsub) {
+    const subs = r.subjects.map((sj) => { const gs = r.groups.filter((g) => g.subject_id === sj.id); return { sj, gs, n: gs.reduce((t, g) => t + g.count, 0) }; });
+    const noSub = r.groups.filter((g) => !g.subject_id);
+    return `${subs.map(({ sj, gs, n }) => `<button class="card" style="border:0;flex-direction:row;justify-content:space-between;align-items:center;text-align:left;color:#16181D;min-height:60px" data-a="a4Sub" data-v="${sj.id}">
+        <span class="col" style="gap:2px"><b style="font-size:17px">${esc(sj.name)}</b><span class="muted">${gs.length} ${gs.length === 1 ? "группа" : gs.length >= 2 && gs.length <= 4 ? "группы" : "групп"}</span></span>
+        <span style="font-size:15px;font-weight:700;color:#2563EB;white-space:nowrap">${n} учен. ›</span></button>`).join("")}
+      ${noSub.length ? `<button class="card" style="border:0;flex-direction:row;justify-content:space-between;align-items:center;text-align:left;color:#16181D" data-a="a4Sub" data-v="none"><span class="col" style="gap:2px"><b>Без предмета</b><span class="muted">${noSub.length} гр.</span></span><span style="font-weight:700;color:#2563EB">${noSub.reduce((t, g) => t + g.count, 0)} учен. ›</span></button>` : ""}
+      ${add}${a4GroupSearch()}`;
+  }
+  const sub = r.subjects.find((x) => x.id === S.ui.gsub);
+  const all = r.groups.filter((g) => (S.ui.gsub === "none" ? !g.subject_id : g.subject_id === S.ui.gsub));
+  const F = S.ui.gf || (S.ui.gf = { teacher: [], type: [], start: [] });
+  const valOf = (g, c) => (c === "teacher" ? g.teacher || "Без учителя" : c === "type" ? g.format || "—" : gStart(g));
+  const rows = all.filter((g) => ["teacher", "type", "start"].every((c) => !F[c].length || F[c].includes(valOf(g, c))))
+    .sort((a, b) => (valOf(a, "teacher") + (a.start_time || "")).localeCompare(valOf(b, "teacher") + (b.start_time || "")));
+  const dd = (c, label) => { const n = F[c].length, on = S.ui.dd === c || n;
+    return `<button style="height:36px;border-radius:8px;border:1.5px solid ${on ? "#2563EB" : "#D5D8DE"};background:${n ? "#EFF4FF" : "#fff"};color:${n ? "#1D4ED8" : "#16181D"};font-size:12px;font-weight:700;text-align:left;padding:0 6px;white-space:nowrap;overflow:hidden" data-a="a4Dd" data-v="${c}">${label}${n ? " · " + n : ""} ▾</button>`; };
+  let pop = "";
+  if (S.ui.dd) {
+    const c = S.ui.dd, TYPES = r.formats.map((f) => f.name);
+    const opts = c === "type" ? TYPES : [...new Set(all.map((g) => valOf(g, c)))].sort();
+    const cnt = (o) => all.filter((g) => valOf(g, c) === o).length;
+    pop = `<div style="border-top:1px solid #ECEEF1;border-bottom:1px solid #ECEEF1;padding:6px 8px;display:flex;flex-direction:column;gap:2px">
+      <div class="muted" style="font-size:11px">Можно выбрать один или несколько</div>
+      ${opts.map((o) => { const sel = F[c].includes(o); return `<button role="checkbox" aria-checked="${sel}" style="min-height:40px;border:0;border-radius:8px;background:${sel ? "#EFF4FF" : "#fff"};display:flex;align-items:center;gap:10px;padding:0 8px;font-size:14px;color:#16181D;text-align:left" data-a="a4DdPick" data-v="${esc(o)}">
+        <span style="width:20px;height:20px;border-radius:5px;border:2px solid ${sel ? "#2563EB" : "#C4C8CF"};background:${sel ? "#2563EB" : "#fff"};color:#fff;font-size:13px;line-height:16px;text-align:center;flex-shrink:0">${sel ? "✓" : ""}</span>${esc(o)} <span class="muted" style="margin-left:auto">${cnt(o)}</span></button>`; }).join("")}
+      <div class="row" style="gap:6px;padding-top:4px"><button class="btn ghost small" style="flex:1" data-a="a4DdClear">Сбросить</button><button class="btn small" style="flex:1" data-a="a4Dd" data-v="">Готово</button></div></div>`;
+  }
+  const L = (S.d.GL || {});
+  const grid = "display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.95fr) minmax(0,.75fr);gap:6px;align-items:center";
+  return `${back4("a4Sub", "", "Предметы")}
+    <div class="row between" style="align-items:baseline"><b style="font-size:18px">${esc(sub ? sub.name : "Без предмета")}</b><span class="muted">${rows.length} гр. · ${rows.reduce((t, g) => t + g.count, 0)} учен.</span></div>
+    <div style="background:#fff;border-radius:14px;overflow:hidden">
+      <div style="${grid};padding:6px 8px;background:#F1F2F4;font-size:12px;font-weight:700;color:#5F6673">${dd("teacher", "Учитель")}${dd("type", "Тип")}${dd("start", "Начало")}<span style="text-align:right">Учен.</span></div>
+      ${pop}
+      ${rows.length ? rows.map((g) => { const l = L[g.id], full = g.count >= g.max_students;
+        return `<button style="width:100%;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:0;border-top:1px solid #ECEEF1;background:#fff;text-align:left;color:#16181D" data-a="group" data-v="${g.id}">
+          <span style="width:100%;${grid}">
+            <span class="col" style="gap:1px;min-width:0"><b style="font-size:14px;color:${g.teacher ? "#16181D" : "#B91C1C"}">${esc(g.teacher || "Без учителя")}</b><span class="muted" style="font-size:11px">${esc(g.name)} · ${esc(gDays(g))}</span></span>
+            <span style="font-size:12px;font-weight:600;color:#3D434E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((g.format || "—").replace("Индивидуально", "Индивид."))}</span>
+            <span style="font-size:15px;font-weight:700">${esc(gStart(g))}</span>
+            <span style="text-align:right;font-size:15px;font-weight:700;color:${full ? "#B91C1C" : "#15803D"}">${g.count}/${g.max_students}</span></span>
+          <span style="font-size:12px;color:#3D434E;background:#F7F9FC;border-radius:7px;padding:4px 8px">📒 ${l ? `${l.no ? "№" + l.no + " · " : ""}${esc(l.title || "тема не указана")} · ${esc(fmtD(l.date))}` : "уроков ещё не было"}</span></button>`; }).join("")
+        : `<div style="padding:14px;text-align:center" class="muted">Нет групп по выбранным фильтрам</div>`}
+    </div>${add}${a4GroupSearch()}`;
 }
 function a4GroupEdit() {
   const r = S.d.refs, g = S.ui.group;
-  const x0 = g === "new" ? { lesson_minutes: 90, max_students: 20 } : r.groups.find((y) => y.id === g) || {};
+  const x0 = g === "new" ? { lesson_minutes: 90, max_students: 20, subject_id: S.ui.gsub && S.ui.gsub !== "none" ? S.ui.gsub : null } : r.groups.find((y) => y.id === g) || {};
   const x = { ...x0, subject_id: x0.subject_id || (r.subjects[0] || {}).id, format_id: x0.format_id || (r.formats[0] || {}).id };
+  if (g !== "new" && !S.ui.gEdit) return a4GroupView(x);
   const sel = (id, items, cur, empty) => `<select id="${id}">${empty ? `<option value="">${empty}</option>` : ""}${items.map((i) => `<option value="${i.id}" ${i.id === cur ? "selected" : ""}>${esc(i.name || i.full_name)}</option>`).join("")}</select>`;
   const roomCur = S.ui.room ?? x.room ?? "";
   const roomSel = r.rooms.find((rm) => rm.name === roomCur);
   const rooms = `<div class="muted">Кабинет</div><div class="row" style="flex-wrap:wrap;gap:6px">${r.rooms.map((rm) => `<button class="btn small ${rm.name === roomCur ? "" : "ghost"}" data-a="a4Room" data-v="${esc(rm.name)}">${esc(rm.name)}</button>`).join("")}<button class="btn small ghost" data-a="a4RoomNew">+ новый</button></div>
     ${S.ui.roomNew ? `<div class="row"><input id="room_new" placeholder="Название кабинета"><button class="btn small" data-a="a4RoomAdd">OK</button></div>` : ""}
     ${S.ui.roomRen && roomSel ? `<div class="row"><input id="room_ren" value="${esc(roomSel.name)}"><button class="btn small" data-a="a4RoomRen" data-v="${roomSel.id}">Переименовать</button></div>` : roomSel ? `<div class="muted" style="font-size:11px">Нажмите на выбранный кабинет ещё раз, чтобы переименовать</div>` : ""}`;
-  return `${back4("group", "", "Группы")}<div class="card">
-      <b>${g === "new" ? "Новая группа" : esc(x.name)}</b>
-      <label class="f">Название *<input id="g_name" value="${esc(x.name || "")}"></label>
+  const auto = gAutoName(x.days || [], x.start_time || "");
+  return `${back4(g === "new" ? "group" : "a4GEdit", "", g === "new" ? "Группы" : "Назад")}<div class="card">
+      <b>${g === "new" ? "Новая группа" : "Изменить группу"}</b>
+      <div class="muted">Название (ставится автоматически: Н — пн/ср/пт, Ч — вт/чт/сб, Д — другие дни)</div>
+      <div id="g_auto" style="height:40px;border:1px solid #E3E5E9;border-radius:9px;padding:0 10px;display:flex;align-items:center;font-weight:700;background:#F7F9FC">${esc(auto || "— выберите дни и время —")}</div>
       <label class="f">Предмет *${sel("g_subject", r.subjects, x.subject_id, "— выберите —")}</label>
       <label class="f">Вид занятий *${sel("g_format", r.formats, x.format_id, "— выберите —")}</label>
       <label class="f">Преподаватель${sel("g_teacher", r.teachers, x.teacher_id, "—")}</label>
-      <div class="muted">Дни занятий</div>
+      <div class="muted">Дни занятий *</div>
       <div class="row" style="gap:4px">${WD[S.lang].map((d, i) => `<label style="flex:1;display:flex;flex-direction:column;align-items:center;font-size:12px;gap:2px"><input type="checkbox" class="g_day" value="${i + 1}" style="width:20px;height:20px" ${(x.days || []).includes(i + 1) ? "checked" : ""}>${d}</label>`).join("")}</div>
-      <div class="row"><label class="f" style="flex:1">Начало<input id="g_start" type="time" value="${esc((x.start_time || "").slice(0, 5))}"></label><label class="f" style="flex:1">Конец<input id="g_end" type="time" value="${esc((x.end_time || "").slice(0, 5))}"></label></div>
+      <div class="row"><label class="f" style="flex:1">Начало *<input id="g_start" type="time" value="${esc((x.start_time || "").slice(0, 5))}"></label><label class="f" style="flex:1">Конец<input id="g_end" type="time" value="${esc((x.end_time || "").slice(0, 5))}"></label></div>
       ${rooms}
       <label class="f">Макс. учеников<input id="g_max" inputmode="numeric" value="${x.max_students}"></label>
       <button class="btn" data-a="a4GSave" data-v="${g === "new" ? "" : g}">Сохранить</button>
@@ -1547,8 +1609,100 @@ function a4GroupEdit() {
       ${S.d.members ? (S.d.members.length ? S.d.members.map((m) => `<div class="card"><div class="row between"><span class="col" style="gap:2px"><span>${esc(m.full_name)}</span><span class="muted">${esc(prettyPhone(m.phone))}</span></span>
           <button class="btn red small" data-a="memberRemove" data-v="${m.id}">Убрать</button></div></div>`).join("") : `<div class="muted">Пока никого</div>`) : loading()}` : ""}`;
 }
+const ATT4 = { present: ["✅ был", "#15803D"], online: ["💻 онлайн", "#2563EB"], absent: ["❌ не был", "#B91C1C"] };
+function a4GroupView(x) {
+  const V = S.d.GV;
+  return `${back4("group", "", "Группы")}<div class="card" style="gap:6px">
+      <div class="row between" style="align-items:baseline"><b style="font-size:18px">${esc(x.name)}</b><span class="muted">${x.count}/${x.max_students} учеников</span></div>
+      <div style="font-size:14px;color:#3D434E">${esc([gDays(x) + " " + (x.time || ""), x.room, x.teacher || "без учителя", x.format].filter(Boolean).join(" · "))}</div>
+      <button class="btn ghost" data-a="a4GEdit" data-v="1">✏️ Изменить</button>
+    </div>
+    <div class="h">Ученики и посещаемость</div>
+    ${!V ? loading() : V.members.length ? V.members.map((m) => { const open = S.ui.gm === m.id, c = m.rate == null ? "#5F6673" : m.rate >= 80 ? "#15803D" : m.rate >= 60 ? "#B45309" : "#B91C1C";
+      return `<div class="card" style="gap:8px">
+        <button style="border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;color:#16181D" data-a="a4GM" data-v="${m.id}">
+          <span class="col" style="gap:2px"><b style="font-size:15px">${esc(m.full_name)}</b><span class="muted">с ${esc(fmtD(m.joined_at))}${m.trial ? " · пробный" : ""}${m.grant ? " · грант" : ""}</span></span>
+          <span style="font-size:13px;font-weight:700;color:${c};white-space:nowrap">${m.rate == null ? "нет отметок" : m.rate + "%"} ›</span></button>
+        ${open ? `<div class="col" style="gap:4px;border-top:1px solid #ECEEF1;padding-top:8px">${m.hist.length ? m.hist.map((h) => `<div class="row between" style="font-size:13px"><span>${esc(fmtD(h.date))}</span><span style="color:${ATT4[h.st][1]};font-weight:600">${ATT4[h.st][0]}${h.why ? " — " + esc(h.why) : ""}</span></div>`).join("") : `<div class="muted">Учитель ещё не отмечал посещения</div>`}
+          <button class="btn ghost small" data-a="a4Open" data-v="${m.id}">Карточка ученика ›</button></div>` : ""}
+      </div>`; }).join("") : `<div class="muted">Пока никого. Нажмите «✏️ Изменить», чтобы добавить учеников.</div>`}`;
+}
 
-LOADERS.admin = [() => loadA4Home(), async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadRefs(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
+// ---------- Статистика учеников (главная) ----------
+function a4Stats() {
+  const a = S.d.stFrom, z = S.d.stTo, D = S.d.AST;
+  const mon = (d) => MONTHS[S.lang][Number(d.slice(5, 7)) - 1];
+  const last = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const isMonth = a.slice(8) === "01" && a.slice(0, 7) === z.slice(0, 7) && (z === tkToday() || Number(z.slice(8)) === last(+a.slice(0, 4), +a.slice(5, 7)));
+  const title = a === z ? `${Number(a.slice(8))} ${mon(a)} ${a.slice(0, 4)}` : isMonth ? `${mon(a)} ${a.slice(0, 4)}` : `${fmtD(a)} — ${fmtD(z)}`;
+  let cal = "";
+  if (S.ui.stcal) {
+    const ym = S.ui.stm || a.slice(0, 7), [y, m] = ym.split("-").map(Number);
+    const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, cnt = last(y, m);
+    const cells = []; for (let i = 0; i < lead; i++) cells.push(`<button class="empty" style="visibility:hidden"></button>`);
+    for (let d = 1; d <= cnt; d++) {
+      const k = `${ym}-${String(d).padStart(2, "0")}`, sel = S.ui.stsel;
+      const end = sel ? k === sel : k === a || k === z, mid = !sel && k > a && k < z;
+      cells.push(`<button style="height:38px;${end ? "background:#2563EB;color:#fff;border-color:#2563EB" : mid ? "background:#DBEAFE;border-color:#DBEAFE" : ""}${k === tkToday() ? ";font-weight:700" : ""}" data-a="a4StDay" data-v="${k}"><span class="n">${d}</span></button>`);
+    }
+    cal = `<div style="border:1px solid #ECEEF1;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px">
+      <div class="row between"><button class="btn ghost small" data-a="a4StM" data-v="-1">‹</button><b>${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="a4StM" data-v="1" ${ym < tkToday().slice(0, 7) ? "" : "disabled"}>›</button></div>
+      <div class="muted" style="text-align:center;font-size:11px">${S.ui.stsel ? "Теперь нажмите конец периода" : "Нажмите начало, затем конец периода. Дважды на одну дату — один день"}</div>
+      <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
+      <button class="btn ghost small" data-a="a4StNow">Текущий месяц</button></div>`;
+  }
+  const k = S.ui.stl;
+  let list = "";
+  if (D && k) {
+    const L = k === "all" ? D.ins.map((x) => ({ ...x, k: "in" })).concat(D.outs.map((x) => ({ ...x, k: "out" }))).sort((p, q) => q.date.localeCompare(p.date)) : (k === "in" ? D.ins : D.outs).map((x) => ({ ...x, k }));
+    list = `<div class="col" style="gap:4px;border-top:1px solid #ECEEF1;padding-top:8px">${L.length ? L.map((x) => `<button style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;border:0;border-bottom:1px solid #F1F2F4;background:none;text-align:left;color:#16181D" data-a="a4Open" data-v="${x.id}">
+      <span class="col" style="gap:1px;min-width:0"><span>${k === "all" ? `<b style="color:${x.k === "in" ? "#15803D" : "#B91C1C"}">${x.k === "in" ? "＋ " : "− "}</b>` : ""}<b>${esc(x.name)}</b> <span class="muted">· ${esc(x.group)}</span></span><span class="muted" style="font-size:12px">Учитель: ${esc(x.teacher)}</span></span>
+      <span class="col" style="gap:1px;align-items:flex-end;white-space:nowrap;font-size:12px;color:#5F6673"><span>${esc(fmtD(x.date))}</span><span>${esc(x.why || "")}</span></span></button>`).join("") : `<div class="muted" style="text-align:center">За этот период никого</div>`}</div>`;
+  }
+  const net = D ? D.ins.length - D.outs.length : 0;
+  const box = (id, lbl, n, bg, fg, bd) => `<button style="border:1.5px solid ${k === id ? bd : bg};border-radius:10px;background:${bg};padding:8px;display:flex;flex-direction:column;gap:2px;text-align:left;color:#16181D" data-a="a4StL" data-v="${id}"><span style="font-size:11px;color:${fg}">${lbl} ›</span><b style="font-size:20px;color:${fg}">${n}</b></button>`;
+  return `<div class="card" style="gap:10px">
+    <b style="font-size:15px">Статистика учеников</b>
+    <button class="btn ghost" style="display:flex;justify-content:space-between" data-a="a4StCal"><span>📅 ${esc(title)}</span><span class="acc">${S.ui.stcal ? "Скрыть" : "Изменить"}</span></button>
+    ${cal}
+    ${!D ? loading() : `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${box("in", "Пришли", D.ins.length, "#F0FDF4", "#166534", "#15803D")}${box("out", "Ушли", D.outs.length, "#FEF2F2", "#991B1B", "#DC2626")}${box("all", "Итог", (net >= 0 ? "+" : "−") + Math.abs(net), "#F7F9FC", net >= 0 ? "#15803D" : "#B91C1C", "#16181D")}</div>${list}`}
+  </div>`;
+}
+async function loadA4Stats() {
+  if (!S.d.stFrom) { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); }
+  S.d.AST = await api("aStats", { from: S.d.stFrom, to: S.d.stTo });
+}
+async function loadA4Groups() { await loadRefs(); S.d.GL = (await api("aGroupLast")).last; }
+
+// ---------- Трансфер и удаление в карточке ученика ----------
+function a4StudentActs(p, D) {
+  const r = S.d.refs, mode = S.ui.sact;
+  const btns = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <button style="height:44px;border-radius:10px;border:1.5px solid #2563EB;background:${mode === "tr" ? "#DBEAFE" : "#EFF4FF"};color:#1D4ED8;font-size:13px;font-weight:700" data-a="a4SAct" data-v="tr">↔ Трансфер</button>
+    <button style="height:44px;border-radius:10px;border:1.5px solid #FCA5A5;background:${mode === "del" ? "#FEE2E2" : "#FEF2F2"};color:#B91C1C;font-size:13px;font-weight:700" data-a="a4SAct" data-v="del">🗑 Удалить</button></div>`;
+  if (mode === "tr") {
+    if (!D.groups.length) return btns + `<div class="muted">Ученик не в группе — добавьте его во вкладке «Группы».</div>`;
+    if (!r) return btns + loading();
+    const from = S.ui.trFrom && D.groups.some((g) => g.id === S.ui.trFrom) ? S.ui.trFrom : D.groups[0].id;
+    const fromG = D.groups.find((g) => g.id === from), fromR = r.groups.find((g) => g.id === from) || {};
+    const opts = r.groups.filter((g) => g.id !== from && !D.groups.some((x) => x.id === g.id))
+      .sort((a, b) => (a.subject_id === fromR.subject_id ? 0 : 1) - (b.subject_id === fromR.subject_id ? 0 : 1) || (a.name + (a.teacher || "")).localeCompare(b.name + (b.teacher || "")));
+    return btns + `<div style="background:#EFF4FF;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px">
+      ${D.groups.length > 1 ? `<div class="muted">Из какой группы?</div><div class="row" style="flex-wrap:wrap;gap:6px">${D.groups.map((g) => `<button class="btn small ${g.id === from ? "" : "ghost"}" data-a="a4TrFrom" data-v="${g.id}">${esc(g.name)}</button>`).join("")}</div>` : ""}
+      <div style="font-size:13px;font-weight:700;color:#1D4ED8">Из ${esc(fromG.name)} — в какую группу?</div>
+      ${opts.map((g) => { const on = S.ui.trTo === g.id, full = g.count >= g.max_students;
+        return `<button style="min-height:42px;border-radius:9px;border:1.5px solid ${on ? "#2563EB" : "#D5D8DE"};background:${on ? "#DBEAFE" : "#fff"};color:#16181D;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px;font-size:13px;text-align:left${full ? ";opacity:.5" : ""}" data-a="a4TrTo" data-v="${g.id}" ${full ? "disabled" : ""}>
+          <span class="col" style="gap:1px"><b>${esc(g.name)}</b><span class="muted" style="font-size:11px">${esc([g.teacher, g.format, gDays(g)].filter(Boolean).join(" · "))}</span></span><span style="font-weight:700;color:${full ? "#B91C1C" : "#5F6673"}">${g.count}/${g.max_students}</span></button>`; }).join("") || `<div class="muted">Других групп нет</div>`}
+      <div class="row" style="gap:6px"><button class="btn" style="flex:1;${S.ui.trTo ? "" : "background:#93B4F5"}" data-a="a4TrDo" data-v="${p.id}" data-f="${from}">Перевести</button><button class="btn ghost" data-a="a4SAct" data-v="">Отмена</button></div></div>`;
+  }
+  if (mode === "del") return btns + `<div style="background:#FEF2F2;border:1px solid #FCA5A5;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:13px;font-weight:700;color:#991B1B">Удалить ${esc(p.full_name)}? Ученик выйдет из всех групп и попадёт в статистику «Ушли».</div>
+      <input id="del_reason" placeholder="Причина ухода (обязательно)">
+      <div class="row" style="gap:6px"><button class="btn red" style="flex:1" data-a="a4DelDo" data-v="${p.id}">Удалить</button><button class="btn ghost" data-a="a4SAct" data-v="">Отмена</button></div></div>`;
+  return btns;
+}
+
+LOADERS.admin = [async () => { await Promise.all([loadA4Home(), loadA4Stats()]); }, async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadA4Groups(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
 
 Object.assign(ACT, {
   a4Exp: async () => run(async () => { if (!val("ex_comment").trim()) throw new Error("Напишите, на что потратили"); await api("expenseAdd", { amount: val("ex_amount"), comment: val("ex_comment") }); await loadA4Home(); S.ui.exp = true; render(); }, t("sent")),
@@ -1606,6 +1760,78 @@ Object.assign(ACT, {
     S.ui.group = null; S.ui.room = undefined; await loadRefs(); render();
   }, t("sent")),
   a4GDel: async (v) => { if (!confirm("Удалить группу? Ученики будут убраны из неё.")) return; await run(async () => { await api("groupDelete", { id: v }); S.ui.group = null; await loadRefs(); render(); }, t("sent")); },
+});
+
+Object.assign(ACT, {
+  pick: async (v) => { S.ui.pick = v; S.ui.regGrant = false; render(); },
+  a4RegGrant: async () => { S.ui.regGrant = !S.ui.regGrant; S.keepScroll = true; render(); },
+  regApprove: async (v, el) => run(async () => { await api("regApprove", { id: v, group_id: el.dataset.g || null, grant: !!S.ui.regGrant }); S.ui.pick = null; S.ui.regGrant = false; S.d.refs = await api("refs"); await Promise.all([loadA4Home(), loadA4Stats()]); render(); }, t("sent")),
+  a4Sub: async (v) => { S.ui.gsub = v || null; S.ui.gf = null; S.ui.dd = null; render(); window.scrollTo(0, 0); },
+  a4Dd: async (v) => { S.ui.dd = S.ui.dd === v ? null : v || null; S.keepScroll = true; render(); },
+  a4DdPick: async (v) => { const F = S.ui.gf[S.ui.dd]; const i = F.indexOf(v); if (i >= 0) F.splice(i, 1); else F.push(v); S.keepScroll = true; render(); },
+  a4DdClear: async () => { S.ui.gf[S.ui.dd] = []; S.keepScroll = true; render(); },
+  group: async (v) => {
+    S.ui.group = v || null; S.ui.gEdit = false; S.ui.gm = null; S.ui.addSt = false; S.ui.room = undefined; S.d.found = null; S.d.members = null; S.d.GV = null; render(); window.scrollTo(0, 0);
+    if (v && v !== "new") await run(async () => { const [mm, gv] = await Promise.all([api("groupMembers", { id: v }), api("groupView", { id: v })]); S.d.members = mm.members; S.d.GV = gv; render(); });
+    if (!v) await run(async () => { await loadA4Groups(); render(); });
+  },
+  a4GEdit: async (v) => {
+    S.ui.gEdit = !!v; S.ui.addSt = false; S.ui.room = undefined; render(); window.scrollTo(0, 0);
+    if (!v) await run(async () => { const [gv] = await Promise.all([api("groupView", { id: S.ui.group }), loadRefs()]); S.d.GV = gv; render(); });
+  },
+  a4GM: async (v) => { S.ui.gm = S.ui.gm === v ? null : v; S.keepScroll = true; render(); },
+  a4GSave: async (v) => {
+    const days = [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => Number(c.value));
+    if (!days.length || !val("g_start")) return toast("Выберите дни и время начала — название поставится само", true);
+    await run(async () => {
+      const room = S.ui.room ?? ((S.d.refs.groups.find((y) => y.id === v) || {}).room || "");
+      await api("groupSave", { id: v || null, name: gAutoName(days, val("g_start")), subject_id: val("g_subject"), format_id: val("g_format"), teacher_id: val("g_teacher"), days, start_time: val("g_start"), end_time: val("g_end"), room, max_students: val("g_max") });
+      S.ui.room = undefined;
+      if (v) { S.ui.gEdit = false; const [gv] = await Promise.all([api("groupView", { id: v }), loadA4Groups()]); S.d.GV = gv; }
+      else { S.ui.group = null; await loadA4Groups(); }
+      render();
+    }, t("sent"));
+  },
+  a4StCal: async () => { S.ui.stcal = !S.ui.stcal; S.ui.stsel = null; S.ui.stm = S.d.stFrom.slice(0, 7); S.keepScroll = true; render(); },
+  a4StM: async (v) => { const [y, m] = (S.ui.stm || S.d.stFrom.slice(0, 7)).split("-").map(Number); S.ui.stm = new Date(Date.UTC(y, m - 1 + Number(v), 1)).toISOString().slice(0, 7); S.keepScroll = true; render(); },
+  a4StDay: async (v) => {
+    if (!S.ui.stsel) { S.ui.stsel = v; S.keepScroll = true; return render(); }
+    const a = S.ui.stsel < v ? S.ui.stsel : v, z = S.ui.stsel < v ? v : S.ui.stsel;
+    S.d.stFrom = a; S.d.stTo = z; S.ui.stsel = null; S.ui.stcal = false; S.d.AST = null; S.keepScroll = true; render();
+    await run(async () => { await loadA4Stats(); S.keepScroll = true; render(); });
+  },
+  a4StNow: async () => { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); S.ui.stcal = false; S.ui.stsel = null; S.d.AST = null; S.keepScroll = true; render(); await run(async () => { await loadA4Stats(); S.keepScroll = true; render(); }); },
+  a4StL: async (v) => { S.ui.stl = S.ui.stl === v ? null : v; S.keepScroll = true; render(); },
+  a4SAct: async (v) => { S.ui.sact = S.ui.sact === v ? null : v || null; S.ui.trTo = null; S.keepScroll = true; render(); if (S.ui.sact === "tr" && !S.d.refs) await run(async () => { await loadRefs(); S.keepScroll = true; render(); }); },
+  a4TrFrom: async (v) => { S.ui.trFrom = v; S.ui.trTo = null; S.keepScroll = true; render(); },
+  a4TrTo: async (v) => { S.ui.trTo = v; S.keepScroll = true; render(); },
+  a4TrDo: async (v, el) => {
+    if (!S.ui.trTo) return toast("Выберите группу", true);
+    const to = S.d.refs.groups.find((g) => g.id === S.ui.trTo);
+    if (!confirm(`Перевести в «${to ? to.name : ""}»${to && to.teacher ? " (" + to.teacher + ")" : ""}?`)) return;
+    await run(async () => { await api("aTransfer", { student_id: v, from_group: el.dataset.f, to_group: S.ui.trTo }); S.ui.sact = null; S.ui.trTo = null; S.ui.trFrom = null;
+      const [d] = await Promise.all([api("aStudent", { id: v }), loadRefs()]); S.d.AS1 = d; S.keepScroll = true; render(); }, "Ученик переведён — семья получила сообщение");
+  },
+  a4DelDo: async (v) => {
+    const reason = val("del_reason").trim(); if (!reason) return toast("Укажите причину ухода", true);
+    await run(async () => { await api("personStatus", { id: v, status: "deleted", reason }); S.ui.sact = null; S.ui.st = null; S.d.AST = null; await Promise.all([loadA4Users(), loadRefs()]); render(); }, "Ученик удалён");
+  },
+});
+{ const _open = ACT.a4Open; ACT.a4Open = async (v) => { S.ui.sact = null; S.ui.trTo = null; S.ui.trFrom = null; return _open(v); }; }
+// название группы меняется сразу при выборе дней и времени
+document.addEventListener("change", (e) => {
+  if (!e.target.classList.contains("g_day") && e.target.id !== "g_start") return;
+  const box = document.getElementById("g_auto"); if (!box) return;
+  const n = gAutoName([...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => Number(c.value)), (document.getElementById("g_start") || {}).value);
+  box.textContent = n || "— выберите дни и время —";
+});
+let afTimer = null;
+document.addEventListener("input", (e) => {
+  if (e.target.id === "g_start") e.target.dispatchEvent(new Event("change", { bubbles: true }));
+  if (e.target.id !== "afq") return;
+  S.d.afq = e.target.value; clearTimeout(afTimer);
+  if (S.d.afq.trim().length < 2) { S.d.AF = null; const pos = e.target.selectionStart; S.keepScroll = true; render(); const i = document.getElementById("afq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } return; }
+  afTimer = setTimeout(async () => { await run(async () => { S.d.AF = (await api("aFind", { q: S.d.afq })).students; const i0 = document.getElementById("afq"); const pos = i0 ? i0.selectionStart : 0; S.keepScroll = true; render(); const i = document.getElementById("afq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); }, 350);
 });
 // сохраняем введённое в форме группы при перерисовке
 function a4Keep() { S.ui._gf = {}; for (const id of ["g_name", "g_subject", "g_format", "g_teacher", "g_start", "g_end", "g_max"]) { const e = document.getElementById(id); if (e) S.ui._gf[id] = e.value; } S.ui._gd = [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => c.value); const p = document.getElementById("g_pen"); S.ui._gp = p ? p.checked : null; S.keepScroll = true; }
