@@ -96,7 +96,7 @@ function saveTheme() {
 const I18N = {
   ru: {
     finance: "Финансист", owner: "Владелец", admin: "Админ", teacher: "Учитель", student: "Ученик", parent: "Родитель", support: "Саппорт", methodist: "Методист",
-    navOwner: ["Главная", "Финансы", "Зарплаты", "Отзывы"], navTeacher: ["Группы", "Финансы", "Сертификаты", "Связь"], navAdmin: ["Главная", "Оплаты", "Люди", "Группы", "Настройки"],
+    navOwner: ["Главная", "Финансы", "Зарплаты", "Отзывы"], navTeacher: ["Группы", "Связь", "Финансы", "Сертификаты"], navAdmin: ["Главная", "Оплаты", "Люди", "Группы", "Настройки"],
     students: "Ученики", staff: "Персонал", revenueMonth: "Выручка за месяц", owners: "Владельцы", addOwner: "Добавить владельца",
     revenue: "Выручка", expenses: "Расходы", net: "Чистый доход", mine: "Мой чистый доход",
     regs: "Новые заявки", regHint: "Позвоните родителю, подтвердите номер и выберите группу.", noRegs: "Новых заявок нет",
@@ -121,7 +121,7 @@ const I18N = {
   },
   uz: { needGroupFirst: "Avval «Guruhlar» bo‘limida guruh yarating.", transfers: "Transferlar", teacherGroups: "O‘qituvchi guruhlari", saveGroups: "Guruhlarni saqlash", groupsIfTeacher: "Guruhlar (rol — o‘qituvchi bo‘lsa)", gradeFor: "Butun guruh uchun dars bahosi", kindActivity: "Faollik", kindFormulas: "Formulalar", kindMinitest: "Minitest", outOf: "Nechtadan (topshiriq yoki ball)", moveTo: "Guruhga o‘tkazish (adminga ariza)", noStudents: "Guruhda hali o‘quvchilar yo‘q", myGroups: "Guruhlarim", noMyGroups: "Sizga hali guruh biriktirilmagan. Admindan belgilab qo‘yishni so‘rang.", noRule: "Stavka hali egalar tomonidan tasdiqlanmagan", visits: "Tashriflar", hours: "Soatlar", certMine: "Sertifikatlarim", certStudents: "O‘quvchilar sertifikatlari", certTitle: "Nomi (masalan: IELTS 8.0)", upload: "Yuklash", file: "Fayl", fbText: "Nima demoqchisiz, yozing", anon: "Anonim yuborish", fbThanks: "Rahmat! Xabar qabul qilindi", payNow: "Hozir", payChange: "Stavkani o‘zgartirish", payFixed: "Oyiga fiks", payHourly: "Soatiga", payPercent: "Foiz", payValue: "Summa yoki foiz", payWait: "Tasdiq kutmoqda", future: "Kelajakdagi kun: to‘ldirib bo‘lmaydi", actIs: "Bu darsdagi AKT:", actShort: "AKT", badMark: "qizil bilan belgilangan kataklarni tuzating", ratingPeriod: "Reyting davri", periodOpen: "davom etmoqda", noPeriod: "Davr boshlanmagan — ballar hisoblanmaydi", from: "dan", to: "gacha", lessonsIn: "dars", hwShort: "UV", pastPeriods: "Barcha davrlar", ratingRule: "UV = UV-1×2 + (UV-2 − UV-1), AKT = baho, Test = to‘g‘ri×5. Jarimalar hisobga olinmaydi.",
     finance: "Moliyachi", owner: "Egasi", admin: "Admin", teacher: "O‘qituvchi", student: "O‘quvchi", parent: "Ota-ona", support: "Yordam", methodist: "Metodist",
-    navOwner: ["Asosiy", "Moliya", "Maoshlar", "Fikrlar"], navTeacher: ["Guruhlar", "Moliya", "Sertifikatlar", "Aloqa"], navAdmin: ["Asosiy", "To‘lovlar", "Odamlar", "Guruhlar", "Sozlamalar"],
+    navOwner: ["Asosiy", "Moliya", "Maoshlar", "Fikrlar"], navTeacher: ["Guruhlar", "Aloqa", "Moliya", "Sertifikatlar"], navAdmin: ["Asosiy", "To‘lovlar", "Odamlar", "Guruhlar", "Sozlamalar"],
     students: "O‘quvchilar", staff: "Xodimlar", revenueMonth: "Oylik tushum", owners: "Egalar", addOwner: "Ega qo‘shish",
     revenue: "Tushum", expenses: "Xarajatlar", net: "Sof daromad", mine: "Mening sof daromadim",
     regs: "Yangi arizalar", regHint: "Ota-onaga qo‘ng‘iroq qiling, raqamni tasdiqlang va guruhni tanlang.", noRegs: "Yangi arizalar yo‘q",
@@ -137,7 +137,7 @@ const I18N = {
   },
   en: { needGroupFirst: "Create a group in the «Groups» tab first.", transfers: "Transfers", teacherGroups: "Teacher’s groups", saveGroups: "Save groups", groupsIfTeacher: "Groups (if the role is teacher)", gradeFor: "Lesson grade for the whole group", kindActivity: "Activity", kindFormulas: "Formulas", kindMinitest: "Mini-test", outOf: "Out of (tasks or points)", moveTo: "Move to group (request to admin)", noStudents: "No students in the group yet", myGroups: "My groups", noMyGroups: "No groups assigned to you yet. Ask the admin to tick them.", noRule: "Pay rate not yet approved by owners", visits: "Visits", hours: "Hours", certMine: "My certificates", certStudents: "Students’ certificates", certTitle: "Title (e.g. IELTS 8.0)", upload: "Upload", file: "File", fbText: "Write what you want to say", anon: "Send anonymously", fbThanks: "Thank you! Message received", payNow: "Now", payChange: "Change rate", payFixed: "Fixed per month", payHourly: "Per hour", payPercent: "Percent", payValue: "Amount or percent", payWait: "Waiting for approval", future: "Future day: can’t be filled in", actIs: "ACT in this lesson is:", badMark: "fix the cells marked red", ratingPeriod: "Rating period", periodOpen: "ongoing", noPeriod: "No period started — points aren’t counted", from: "from", to: "to", lessonsIn: "lessons", hwShort: "HW", pastPeriods: "All periods", ratingRule: "HW = HW-1×2 + (HW-2 − HW-1), ACT = grade, Test = correct×5. Penalties don’t count.",
     finance: "Finance", owner: "Owner", admin: "Admin", teacher: "Teacher", student: "Student", parent: "Parent", support: "Support", methodist: "Methodist",
-    navOwner: ["Home", "Finance", "Salaries", "Feedback"], navTeacher: ["Groups", "Pay", "Certificates", "Feedback"], navAdmin: ["Home", "Payments", "People", "Groups", "Settings"],
+    navOwner: ["Home", "Finance", "Salaries", "Feedback"], navTeacher: ["Groups", "Feedback", "Pay", "Certificates"], navAdmin: ["Home", "Payments", "People", "Groups", "Settings"],
     students: "Students", staff: "Staff", revenueMonth: "Revenue this month", owners: "Owners", addOwner: "Add owner",
     revenue: "Revenue", expenses: "Expenses", net: "Net income", mine: "My net income",
     regs: "New requests", regHint: "Call the parent, confirm the number and pick a group.", noRegs: "No new requests",
@@ -290,7 +290,7 @@ function render() {
 
 function body() {
   if (S.view === "owner") return [o4Home, o4Fin, o4Sal, o4Block, ownerFb, o4Log][S.tab]();
-  if (S.view === "teacher") return [teacherGroups, teacherFin, teacherCerts, teacherLink][S.tab]();
+  if (S.view === "teacher") return [teacherGroups, teacherLink, teacherFin, teacherCerts][S.tab]();
   if (S.view === "admin") return a4PhoneBar() + [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
   if (S.view === "finance") return [fiHome, fiCash, fiStudents, a4Sal][S.tab]();
   if (S.view === "support") return [su4Check, teacherFin, feedbackView][S.tab]();
@@ -792,7 +792,7 @@ const T4 = { // тексты учителя (ru / uz / en)
     noStudents: "В группе пока нет учеников", noGroups: "Вам пока не назначены группы. Попросите админа отметить их.", notes: "Уведомления", trials: (n) => n === 1 ? "1 пробный ученик" : `${n} пробных учеников`,
     testTitle: "Тестирование", testHint: "Баллы 0–30 (верные ответы). В рейтинг идут × 5.", saveTest: "Сохранить тестирование", date: "Дата",
     got: "Получено / полная зарплата", noRule: "Ставка ещё не утверждена владельцами", gave: (a) => `Выдано ${a} сум — подтвердите получение`, received: "Получил", photo: "+ Фото (необязательно)",
-    notify: "Уведомление", feedback: "Обратная связь", toGroups: "Кому (группы):", students: "Ученикам", parents: "Родителям", all: "Всем", noteText: "Текст уведомления: перенос урока, напоминание о тесте…", sendNote: "Отправить уведомление", sentN: (n) => `Отправлено: ${n}` },
+    notify: "Уведомление", feedback: "Обратная связь", toGroups: "Кому (группы):", students: "Ученикам", parents: "Родителям", all: "Всем", admins: "Админам", noteText: "Текст уведомления: перенос урока, напоминание о тесте…", sendNote: "Отправить уведомление", sentN: (n) => `Отправлено: ${n}` },
   uz: { myGroups: "Guruhlarim", testing: "Test", rating: "Reyting", fines: "Jarimalar", on: "Yoq", off: "O‘chiq", going: "davom etmoqda", ratingOff: "o‘chiq", finesOff: "o‘chiq",
     bank: "Davr uchun umumiy bank", noEnd: "Oxirisiz", done: "Tayyor", pickHint: "Boshlanish, keyin tugash sanasini bosing", endHint: "Tugash sanasini bosing",
     topic: "Mavzu №", topicOk: (n) => `O‘quvchilarga №${n} mavzugacha video va javoblar ochiladi`, topicNo: "Mavzu raqami ko‘rsatilmagan — yangi video va javoblar ochilmaydi",
@@ -804,7 +804,7 @@ const T4 = { // тексты учителя (ru / uz / en)
     noStudents: "Guruhda o‘quvchilar yo‘q", noGroups: "Sizga hali guruh biriktirilmagan.", notes: "Bildirishnomalar", trials: (n) => `${n} ta sinov o‘quvchi`,
     testTitle: "Test", testHint: "0–30 ball. Reytingga × 5.", saveTest: "Testni saqlash", date: "Sana",
     got: "Olindi / to‘liq maosh", noRule: "Stavka hali tasdiqlanmagan", gave: (a) => `${a} so‘m berildi — olganingizni tasdiqlang`, received: "Oldim", photo: "+ Rasm (ixtiyoriy)",
-    notify: "Bildirishnoma", feedback: "Fikr-mulohaza", toGroups: "Kimga (guruhlar):", students: "O‘quvchilarga", parents: "Ota-onalarga", all: "Hammaga", noteText: "Bildirishnoma matni…", sendNote: "Yuborish", sentN: (n) => `Yuborildi: ${n}` },
+    notify: "Bildirishnoma", feedback: "Fikr-mulohaza", toGroups: "Kimga (guruhlar):", students: "O‘quvchilarga", parents: "Ota-onalarga", all: "Hammaga", admins: "Adminlarga", noteText: "Bildirishnoma matni…", sendNote: "Yuborish", sentN: (n) => `Yuborildi: ${n}` },
   en: { myGroups: "My groups", testing: "Testing", rating: "Rating", fines: "Penalties", on: "On", off: "Off", going: "ongoing", ratingOff: "off", finesOff: "off",
     bank: "Group bank for the period", noEnd: "No end (ongoing)", done: "Done", pickHint: "Tap the start date, then the end date", endHint: "Tap the end date — or “No end”",
     topic: "Topic №", topicOk: (n) => `Students get videos and answers up to topic №${n}`, topicNo: "No topic number — new videos and answers stay closed",
@@ -944,7 +944,8 @@ function lessonView4() {
     <div class="card" style="gap:8px">
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${periodCol("rating")}${periodCol("penalty")}</div>
       ${S.ui.rp ? rangePicker() : ""}
-      ${L.group.penalties_enabled ? `<div class="kv" style="border-top:1px solid #ECEEF1;padding-top:8px"><span style="color:#16181D;font-weight:600">${tt("bank")}</span><b class="bad">${fmt(L.bank)} сум</b></div>` : ""}
+      ${L.group.penalties_enabled ? `<button class="kv" style="border:0;border-top:1px solid #ECEEF1;background:none;padding:8px 0 0;width:100%;color:#16181D" data-a="t4bank"><span style="font-weight:600">${tt("bank")} ${S.ui.bankOpen ? "▴" : "›"}</span><b class="bad">${fmt(L.bank)} сум</b></button>
+        ${S.ui.bankOpen ? `<div class="col" style="gap:4px">${(L.bankList || []).length ? L.bankList.map((x) => `<div class="row between" style="font-size:14px;padding:4px 8px;border-radius:8px;background:${x.teacher ? "#FFFBEB" : "#F7F9FC"}"><span>${esc(x.full_name)}${x.teacher ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">учитель</span>` : ""}</span><b class="bad">${fmt(x.sum)}</b></div>`).join("") : `<div class="muted">В банке пока пусто</div>`}</div>` : ""}` : ""}
     </div>
     <div class="card" style="gap:6px">
       <div class="row between">
@@ -958,7 +959,11 @@ function lessonView4() {
     </div>
     <div class="card" style="gap:8px">
       <div class="row between"><b style="font-size:16px">${Number(L.date.slice(8))} ${MONTHS[S.lang][m - 1]}</b>
-        ${fut ? "" : `<label class="row" style="gap:6px;font-size:13px;color:#5F6673">${tt("topic")}<input id="t_topic" value="${esc(L.topic)}" inputmode="numeric" placeholder="—" style="width:60px;height:38px;text-align:center;font-weight:700;border:1.5px solid ${L.topic ? "#86EFAC" : "#FCA5A5"}"></label>`}</div>
+        ${fut ? "" : `<span class="row" style="gap:6px">${L.group.penalties_enabled ? `<button class="btn small" style="height:38px;white-space:nowrap;padding:0 10px;background:${L.myFine ? "#FEE2E2" : "#fff"};color:#B91C1C;border:1.5px solid #FCA5A5" data-a="t4sf">${L.myFine ? "Штраф " + fmt(L.myFine) : "Штраф"}</button>` : ""}<label class="row" style="gap:6px;font-size:13px;color:#5F6673">${tt("topic")}<input id="t_topic" value="${esc(L.topic)}" inputmode="numeric" placeholder="—" style="width:60px;height:38px;text-align:center;font-weight:700;border:1.5px solid ${L.topic ? "#86EFAC" : "#FCA5A5"}"></label></span>`}</div>
+      ${!fut && S.ui.sfOpen ? `<div class="col" style="gap:6px;background:#FEF2F2;border-radius:10px;padding:8px">
+        <div style="font-size:13px;font-weight:600;color:#991B1B">Штраф учителю за этот урок — сумма пойдёт в банк группы</div>
+        <div class="row"><input id="sf_amt" inputmode="numeric" placeholder="Сумма" value="${L.myFine ? fmt(L.myFine) : ""}"><button class="btn red small" data-a="t4sfSave">Сохранить</button></div>
+        ${L.myFine ? `<button class="btn ghost small" data-a="t4sfSave" data-v="0">Убрать штраф</button>` : ""}</div>` : ""}
       ${fut ? `<div class="muted">${tt("future")}</div>` : `<div id="t_topic_hint" style="font-size:12px;color:${L.topic ? "#15803D" : "#B91C1C"}">${L.topic ? tt("topicOk", L.topic) : tt("topicNo")}</div>
         <div class="muted">${tt("actIs")}</div>
         <div class="row" style="gap:4px">${kinds.map(([id, lb]) => `<button class="btn small" style="flex:1;font-size:12px;background:${L.kind === id ? "#EFF4FF" : "#fff"};color:${L.kind === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="t4kind" data-v="${id}">${lb}</button>`).join("")}</div>`}
@@ -998,16 +1003,17 @@ function teacherLink() {
   if (k === "fb") return head + feedbackView();
   const gs = (S.d.tg && S.d.tg.groups) || [];
   S.ui.ng = S.ui.ng || {};
-  const who = S.ui.nw || "all";
+  const who = S.ui.nto || (S.ui.nto = { students: true, parents: true });
   return `${head}<div class="card">
     <div class="muted">${tt("toGroups")}</div>
     <div class="row" style="gap:6px;flex-wrap:wrap">${gs.map((g) => { const on = !!S.ui.ng[g.id]; return `<button class="btn small" style="border-radius:17px;background:${on ? "#EFF4FF" : "#fff"};color:${on ? "#1D4ED8" : "#16181D"};border:1px solid ${on ? "#2563EB" : "#D5D8DE"}" data-a="t4ng" data-v="${g.id}">${on ? "✓ " : ""}${esc(g.name)}</button>`; }).join("")}</div>
-    <div class="row" style="gap:6px">${[["students", tt("students")], ["parents", tt("parents")], ["all", tt("all")]].map(([id, lb]) => `<button class="btn small" style="flex:1;background:${who === id ? "#EFF4FF" : "#fff"};color:${who === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="t4nw" data-v="${id}">${lb}</button>`).join("")}</div>
+    <div class="muted">Кому (можно выбрать несколько):</div>
+    <div class="row" style="gap:6px">${[["students", tt("students")], ["parents", tt("parents")], ["admins", tt("admins")]].map(([id, lb]) => { const on = !!who[id]; return `<button class="btn small" role="checkbox" aria-checked="${on}" style="flex:1;white-space:nowrap;padding:0 4px;font-size:13px;background:${on ? "#EFF4FF" : "#fff"};color:${on ? "#1D4ED8" : "#16181D"};border:1.5px solid ${on ? "#2563EB" : "#D5D8DE"}" data-a="t4nw" data-v="${id}">${on ? "✓ " : ""}${lb}</button>`; }).join("")}</div>
     <textarea id="nt_text" placeholder="${tt("noteText")}" style="height:110px"></textarea>
     <button class="btn" data-a="t4note">${tt("sendNote")}</button></div>`;
 }
 
-LOADERS.teacher = [() => loadTGroups(), async () => { S.d.tfin = (await api("tFinance")).months; }, () => loadCerts(), async () => { if (!S.d.tg) await loadTGroups(); }];
+LOADERS.teacher = [() => loadTGroups(), async () => { if (!S.d.tg) await loadTGroups(); }, async () => { S.d.tfin = (await api("tFinance")).months; }, () => loadCerts()];
 
 Object.assign(ACT, {
   t4open: async (v) => { S.ui.tg = v; S.ui.sub = null; S.ui.row = null; S.ui.rc = null; S.ui.gp = false; S.ui.mp = false; S.ui.rp = null; S.d.L = null; render(); await run(async () => { await loadL(v, tkToday()); render(); }); },
@@ -1039,8 +1045,12 @@ Object.assign(ACT, {
   t4got: async (v) => { const f = document.getElementById("po_" + v) && document.getElementById("po_" + v).files[0]; let data = null; if (f) data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(f); }); await run(async () => { await api("tSalaryOk", { id: v, data }); S.d.tfin = (await api("tFinance")).months; render(); }, t("sent")); },
   t4link: async (v) => { S.ui.link = v; render(); },
   t4ng: async (v) => { S.ui.ng = S.ui.ng || {}; S.ui.ng[v] = !S.ui.ng[v]; const txt = val("nt_text"); render(); const el = document.getElementById("nt_text"); if (el) el.value = txt; },
-  t4nw: async (v) => { S.ui.nw = v; const txt = val("nt_text"); render(); const el = document.getElementById("nt_text"); if (el) el.value = txt; },
-  t4note: async () => run(async () => { const ids = Object.keys(S.ui.ng || {}).filter((k) => S.ui.ng[k]); const r = await api("notifySend", { group_ids: ids, who: S.ui.nw || "all", text: val("nt_text") }); toast(tt("sentN", r.sent)); const el = document.getElementById("nt_text"); if (el) el.value = ""; }),
+  t4bank: async () => { S.ui.bankOpen = !S.ui.bankOpen; S.keepScroll = true; render(); },
+  t4sf: async () => { S.ui.sfOpen = !S.ui.sfOpen; S.keepScroll = true; render(); },
+  t4sfSave: async (v) => { const L = S.d.L; const amount = v === "0" ? "0" : val("sf_amt");
+    await run(async () => { await api("tSelfFine", { group_id: L.group.id, date: L.date, amount }); S.ui.sfOpen = false; await loadL(L.group.id, L.date); S.keepScroll = true; render(); }, amount === "0" ? "Штраф убран" : "Штраф добавлен в банк"); },
+  t4nw: async (v) => { S.ui.nto = S.ui.nto || {}; S.ui.nto[v] = !S.ui.nto[v]; const txt = val("nt_text"); render(); const el = document.getElementById("nt_text"); if (el) el.value = txt; },
+  t4note: async () => run(async () => { const ids = Object.keys(S.ui.ng || {}).filter((k) => S.ui.ng[k]); const to = Object.keys(S.ui.nto || {}).filter((k) => S.ui.nto[k]); if (!to.length) throw new Error("Выберите, кому отправить"); if (!ids.length && to.some((k) => k !== "admins")) throw new Error("Выберите группу"); const r = await api("notifySend", { group_ids: ids, to, text: val("nt_text") }); toast(tt("sentN", r.sent)); const el = document.getElementById("nt_text"); if (el) el.value = ""; }),
 });
 
 document.addEventListener("input", (e) => {
@@ -1229,7 +1239,7 @@ function ratingList4() {
   const r = S.d.H.rating;
   return `<button class="btn ghost small" style="align-self:flex-start" data-a="spSub" data-v="">‹ ${sp("home")}</button>
     <div class="card" style="font-size:13px">«${esc(S.d.H.group.name)}» · ${esc(perText(r.period))}</div>
-    ${r.list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;background:${x.me ? "#EFF4FF" : "#fff"};border:1.5px solid ${x.me ? "#2563EB" : "#fff"}"><b style="width:26px;color:${x.place <= 3 ? "#B45309" : "#5F6673"}">${x.place}</b><span style="flex:1;font-weight:${x.me ? 700 : 500}">${esc(x.full_name)} ${x.me ? (isParentView() ? sp("yourChild") : sp("you")) : ""}</span><b>${x.total}</b></div>`).join("")}`;
+    ${r.list.map((x) => `<div class="card" style="flex-direction:row;align-items:center;gap:12px;background:${x.me ? "#EFF4FF" : "#fff"};border:1.5px solid ${x.me ? "#2563EB" : "#fff"}"><b style="width:26px;color:${x.place <= 3 ? "#B45309" : "#5F6673"}">${x.place}</b><span style="flex:1;font-weight:${x.me ? 700 : 500}">${esc(x.full_name)} ${x.teacher ? `<span class="pill" style="background:#FEF3C7;color:#92400E">учитель</span>` : ""}${x.me ? (isParentView() ? sp("yourChild") : sp("you")) : ""}</span><b>${x.total}</b></div>`).join("")}`;
 }
 function bankList4() {
   const f = S.d.H.fines;
@@ -2119,7 +2129,7 @@ function m4Home() {
       <div style="font-size:14px">1. В Telegram создайте канал: ✏️ → «Создать канал» → тип «Частный».<br>2. В канале: Управление каналом → Администраторы → Добавить → найдите бота <b>@brooklyn_academy_uz_bot</b> → Готово.<br>3. Бот напишет вам «Канал подключён». Обновите эту страницу.</div>
       <button class="btn ghost small" data-a="m4Reload">Обновить</button></div>`;
   if (!H.subjects.length) return sal + ch + `<div class="muted">У вас пока нет предметов. Их назначает администратор.</div>`;
-  return sal + ch + `<div class="muted">Зелёная кнопка — материал к последней теме группы загружен, красная — нет.</div>` + H.subjects.map((sb) => `<div class="h">${esc(sb.name)}</div>
+  return m4SubjChips() + sal + ch + `<div class="muted">Зелёная кнопка — материал к последней теме группы загружен, красная — нет.</div>` + H.subjects.filter((sb) => H.subjects.length < 2 || sb.id === S.d.msub).map((sb) => `<div class="h">${esc(sb.name)}</div>
     ${sb.groups.length ? sb.groups.map((g) => `<div class="card">
       <div class="row between"><b style="font-size:16px">${esc(g.name)}</b><span class="muted">${esc(g.schedule || "")}</span></div>
       <div style="font-size:14px">${g.last ? `Последняя тема: <b>№${g.last}</b>${g.title ? " " + esc(g.title) : ""}` : `<span class="muted">Учитель ещё не указал тему</span>`}</div>
