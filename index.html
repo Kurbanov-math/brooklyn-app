@@ -291,7 +291,7 @@ function render() {
 function body() {
   if (S.view === "owner") return [o4Home, o4Fin, o4Sal, o4Block, ownerFb, o4Log][S.tab]();
   if (S.view === "teacher") return [teacherGroups, teacherFin, teacherCerts, teacherLink][S.tab]();
-  if (S.view === "admin") return [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
+  if (S.view === "admin") return a4PhoneBar() + [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
   if (S.view === "finance") return [fiHome, fiCash, fiStudents, a4Sal][S.tab]();
   if (S.view === "support") return [su4Check, teacherFin, feedbackView][S.tab]();
   if (S.view === "methodist") return [m4Home, m4Videos, m4Answers][S.tab]();
@@ -598,9 +598,16 @@ function teacherCerts() {
     ${!S.d.certs ? loading() : S.d.certs.length ? "" : `<div class="muted">${t("none")}</div>`}
     ${(S.d.certs || []).map((c) => `<div class="card"><div class="row between"><span class="col" style="gap:2px"><b>${esc(c.title)}</b><span class="muted">${esc(c.person && c.person.full_name)} · ${esc(c.created_at.slice(0, 10))}</span></span>${c.url ? `<a href="${esc(c.url)}" target="_blank">Открыть</a>` : ""}</div></div>`).join("")}`;
 }
+function callCard() {
+  const c = S.center || {};
+  if (!c.phone) return "";
+  return `<a href="tel:+${esc(c.phone)}" aria-label="Позвонить администратору" style="min-height:60px;border-radius:14px;background:#fff;border:1.5px solid #86EFAC;color:#16181D;text-decoration:none;display:flex;align-items:center;gap:12px;padding:8px 14px">
+    <span style="width:42px;height:42px;border-radius:21px;background:#DCFCE7;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#15803D" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></span>
+    <span class="col" style="gap:2px"><b style="font-size:18px">${esc(prettyPhone(c.phone))}</b>${c.hours ? `<span class="muted" style="font-size:13px">${esc(c.hours)}</span>` : ""}</span></a>`;
+}
 function feedbackView() {
   const k = S.ui.fbk || "complaint";
-  return `<div class="row" style="gap:4px">${[["complaint", t("fbComplaint")], ["idea", t("fbIdea")], ["review", t("fbReview")]].map(([id, lb]) => `<button class="btn small" style="flex:1;background:${k === id ? "#EFF4FF" : "#fff"};color:${k === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="fbk" data-v="${id}">${lb}</button>`).join("")}</div>
+  return `${S.view === "teacher" ? "" : callCard()}<div class="row" style="gap:4px">${[["complaint", t("fbComplaint")], ["idea", t("fbIdea")], ["review", t("fbReview")]].map(([id, lb]) => `<button class="btn small" style="flex:1;background:${k === id ? "#EFF4FF" : "#fff"};color:${k === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="fbk" data-v="${id}">${lb}</button>`).join("")}</div>
     <textarea id="fb_text" placeholder="${t("fbText")}" style="height:150px"></textarea>
     <label class="row" style="font-size:14px"><input id="fb_anon" type="checkbox" style="width:22px;height:22px"> ${t("anon")}</label>
     <button class="btn ${S.ui.fbSent ? "green" : ""}" data-a="fbSend">${S.ui.fbSent ? t("fbThanks") : t("send")}</button>`;
@@ -845,8 +852,7 @@ function teacherGroups() {
       ${g.statusText ? `<div style="font-size:13px;font-weight:600;color:${c[2]}">${esc(g.statusText)}</div>` : ""}
       ${g.trials ? `<span class="pill" style="align-self:flex-start;background:#FEF3C7;color:#92400E">${esc(tt("trials", g.trials))}</span>` : ""}
     </button>`; }).join("") : `<div class="muted">${tt("noGroups")}</div>`;
-  const notes = D.notes.length ? `<div class="h">${tt("notes")}</div>` + D.notes.map((n) => `<div class="card" style="flex-direction:row;gap:10px"><span style="width:8px;height:8px;border-radius:4px;margin-top:6px;background:#2563EB;flex-shrink:0"></span><span class="col" style="gap:2px"><span style="font-size:14px">${esc(n.text)}</span><span class="muted">${esc(n.from ? n.from.full_name : "")} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}</span></span></div>`).join("") : "";
-  return groups + notes;
+  return notesTop(D.notes) + groups;
 }
 
 function periodCol(kind) {
@@ -988,7 +994,7 @@ function teacherFin() {
 
 function teacherLink() {
   const k = S.ui.link || "notify";
-  const head = `<div class="row">${[["notify", tt("notify")], ["fb", tt("feedback")]].map(([id, lb]) => `<button class="btn ${k === id ? "" : "ghost"}" style="flex:1" data-a="t4link" data-v="${id}">${lb}</button>`).join("")}</div>`;
+  const head = callCard() + `<div class="row">${[["notify", tt("notify")], ["fb", tt("feedback")]].map(([id, lb]) => `<button class="btn ${k === id ? "" : "ghost"}" style="flex:1" data-a="t4link" data-v="${id}">${lb}</button>`).join("")}</div>`;
   if (k === "fb") return head + feedbackView();
   const gs = (S.d.tg && S.d.tg.groups) || [];
   S.ui.ng = S.ui.ng || {};
@@ -1147,6 +1153,24 @@ function gateView() {
     <button class="btn" data-a="spAbsence">${sp("absSend")}</button></div>`;
 }
 
+// уведомления сверху, свайп влево/вправо скрывает; уведомление учителя висит до конца дня
+function notesTop(list) {
+  if (!list || !list.length) return "";
+  const now = Date.now();
+  return `<div class="col" style="gap:6px">${list.slice(0, 6).map((n) => { const pin = n.pinned_until && Date.parse(n.pinned_until) > now;
+    return `<div class="card note-sw" data-id="${n.id}" data-pin="${pin ? 1 : ""}" style="flex-direction:row;gap:10px;touch-action:pan-y;transition:transform .2s,opacity .2s;${pin ? "border:1.5px solid #FDE68A;background:#FFFBEB" : ""}">
+      <span style="width:8px;height:8px;border-radius:4px;margin-top:6px;background:${pin ? "#D97706" : "#2563EB"};flex-shrink:0"></span>
+      <span class="col" style="gap:2px;flex:1;min-width:0"><span style="font-size:14px;white-space:pre-wrap">${esc(n.text)}</span><span class="muted">${esc(n.from ? n.from.full_name : "")} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}${pin ? " · 📌 до конца дня" : ""}</span></span>
+      ${pin ? "" : `<button aria-label="Скрыть" style="border:0;background:none;color:#9CA3AF;font-size:18px;padding:0 2px;align-self:flex-start" data-a="noteHide" data-v="${n.id}">×</button>`}</div>`; }).join("")}
+    ${list.some((n) => !(n.pinned_until && Date.parse(n.pinned_until) > now)) ? `<div class="muted" style="font-size:11px;text-align:center">Смахните уведомление в сторону, чтобы убрать</div>` : ""}</div>`;
+}
+(() => {
+  let sx = 0, sy = 0, el = null;
+  document.addEventListener("touchstart", (e) => { el = e.target.closest(".note-sw"); if (!el || el.dataset.pin) { el = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener("touchmove", (e) => { if (!el) return; const dx = e.touches[0].clientX - sx; if (Math.abs(dx) > Math.abs(e.touches[0].clientY - sy)) { el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(Math.abs(dx) / 250, 0.7)); } }, { passive: true });
+  document.addEventListener("touchend", (e) => { if (!el) return; const dx = e.changedTouches[0].clientX - sx, it = el; el = null; it.style.transition = "transform .2s,opacity .2s";
+    if (Math.abs(dx) > 90) { it.style.transform = `translateX(${dx > 0 ? 400 : -400}px)`; it.style.opacity = "0"; setTimeout(() => ACT.noteHide(it.dataset.id), 180); } else { it.style.transform = ""; it.style.opacity = ""; } });
+})();
 function childChips() {
   const kids = (S.d.me4 && S.d.me4.children) || [];
   const groups = (S.d.H && S.d.H.groups) || [];
@@ -1191,15 +1215,14 @@ function spHome() {
     .concat(sel.test != null ? [[sp("test"), `${sel.test} / 30`]] : [])
     .concat(H.group.penalties_enabled ? [[sp("fine"), sel.fine ? `${fmt(sel.fine.sum)} · ${sel.fine.reason}` : sp("none"), sel.fine ? "#B91C1C" : "#16181D"]] : []) : [];
   const wdIdx = sd ? ((sd.getUTCDay() + 6) % 7) + 1 : 0;
-  const notes = (H.notes || []).length ? `<div class="h">${sp("notes")}</div>` + H.notes.map((n) => `<div class="card" style="flex-direction:row;gap:10px"><span style="width:8px;height:8px;border-radius:4px;margin-top:6px;background:#2563EB;flex-shrink:0"></span><span class="col" style="gap:2px"><span style="font-size:14px;white-space:pre-wrap">${esc(n.text)}</span><span class="muted">${esc(n.from ? n.from.full_name : "")} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}</span></span></div>`).join("") : "";
-  return `${childChips()}${tiles}
+  const notes = notesTop((H.notes || []).filter((n) => !isParentView() || !n.about_id || !H.student || n.about_id === H.student.id));
+  return `${childChips()}${notes}${tiles}
     <div class="card" style="gap:6px">
       <div class="row between"><button class="btn ghost small" data-a="spMonth" data-v="-1">‹</button><b>${sp("journal")} · ${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="spMonth" data-v="1">›</button></div>
       <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
     </div>
     ${sd ? `<div class="card"><b>${WD[S.lang][wdIdx - 1]}, ${sd.getUTCDate()} ${MONTHS[S.lang][sd.getUTCMonth()].toLowerCase()}</b>
-      ${sel ? rowsD.map(([k, v, c]) => `<div class="kv"><span>${k}</span><b style="color:${c || "#16181D"}">${esc(v)}</b></div>`).join("") : `<div class="muted">${(H.schedDays || []).includes(wdIdx) && H.group.schedule ? sp("lessonAt", H.group.schedule.split(" ").pop().split("–")[0]) : sp("noLesson")}</div>`}</div>` : ""}
-    ${notes}`;
+      ${sel ? rowsD.map(([k, v, c]) => `<div class="kv"><span>${k}</span><b style="color:${c || "#16181D"}">${esc(v)}</b></div>`).join("") : `<div class="muted">${(H.schedDays || []).includes(wdIdx) && H.group.schedule ? sp("lessonAt", H.group.schedule.split(" ").pop().split("–")[0]) : sp("noLesson")}</div>`}</div>` : ""}`;
 }
 
 function ratingList4() {
@@ -1359,14 +1382,14 @@ async function loadA4Users() { S.d.AU = await api("aUsers", { mode: S.d.umode ||
 async function loadA4Sal() { S.d.AS = await api("aSalary", { month: S.d.smonth }); S.d.smonth = S.d.AS.month; try { S.d.mySal = (await api("tFinance")).months[0]; } catch { S.d.mySal = null; } }
 
 // форма «Изменить данные» для карточки пользователя
-const ED_LABEL = { lang: "Язык интерфейса", last_name: "Фамилия", first_name: "Имя *", patronymic: "Отчество", phone: "Телефон", school_class: "Класс", call_time: "Когда звонить" };
+const ED_LABEL = { lang: "Язык интерфейса", last_name: "Фамилия", first_name: "Имя *", patronymic: "Отчество", phone: "Телефон", school_class: "Класс", call_time: "Когда звонить", birth_date: "Дата рождения" };
 function a4EditBlock(p, fields) {
   if (S.ui.edit !== p.id) return `<button class="btn ghost small" data-a="a4Edit" data-v="${p.id}">✏️ Изменить данные</button>`;
   return `<div class="col" style="gap:6px;border-top:1px solid #ECEEF1;padding-top:8px">
     <div class="muted">Проверьте, чтобы фамилия не повторялась в поле «Имя».</div>
     ${fields.map((f) => f === "lang"
       ? `<div class="muted">${ED_LABEL.lang}</div><div class="row" style="gap:6px">${["ru", "uz", "en"].map((l) => `<button class="btn small ${(S.ui.edLang || p.lang || "ru") === l ? "" : "ghost"}" style="flex:1" data-a="a4EdLang" data-v="${l}">${l.toUpperCase()}</button>`).join("")}</div>`
-      : `<label class="f">${ED_LABEL[f]}<input id="ed_${f}" value="${esc(f === "phone" ? prettyPhone(p[f] || "") : p[f] || "")}" ${f === "phone" ? 'inputmode="tel"' : ""}></label>`).join("")}
+      : `<label class="f">${ED_LABEL[f]}<input id="ed_${f}" ${f === "birth_date" ? `type="date" max="${tkToday()}"` : ""} value="${esc(f === "phone" ? prettyPhone(p[f] || "") : p[f] || "")}" ${f === "phone" ? 'inputmode="tel"' : ""}></label>`).join("")}
     <div class="row"><button class="btn" style="flex:1" data-a="a4EditSave" data-v="${p.id}" data-f="${fields.join(",")}">Сохранить</button><button class="btn ghost" data-a="a4Edit" data-v="">Отмена</button></div>
   </div>`;
 }
@@ -1420,13 +1443,15 @@ function a4StaffRow(p) {
   const roles = p.roles.filter((x) => ROLE4[x]).map((x) => ROLE4[x]).join(", ");
   return `<div class="card" style="${fr ? "opacity:.75" : ""}">
     <button style="border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;color:#16181D" data-a="person" data-v="${p.id}">
-      <span class="col" style="gap:2px"><b>${esc(p.full_name)}</b><span class="muted">${esc(prettyPhone(p.phone))}${p.subjects && p.subjects.length ? " · " + esc(p.subjects.join(", ")) : ""}${p.hired_on ? " · с " + esc(fmtShort(p.hired_on)) + " " + p.hired_on.slice(0, 4) : ""}</span></span>
+      <span class="col" style="gap:2px"><b>${esc(p.full_name)}</b><span class="muted">${esc([p.subjects && p.subjects.length ? p.subjects.join(", ") : "", p.birth_date ? "ДР: " + fmtD(p.birth_date) + " " + p.birth_date.slice(0, 4) : ""].filter(Boolean).join(" · ") || prettyPhone(p.phone))}</span></span>
       <span class="pill" style="${fr ? "background:#DBEAFE;color:#1E40AF" : ""}">${fr ? "Заморожен" : esc(roles)}</span></button>
+    ${a4StaffDocBtns(p)}
     ${open && !p.roles.includes("owner") ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:8px">
+      <div class="kv"><span>Телефон</span><a href="tel:+${esc(p.phone)}" style="font-weight:600">${esc(prettyPhone(p.phone))}</a></div>
       ${p.roles.includes("teacher") && r ? `<div class="muted" style="font-weight:600">Группы преподавателя</div>
         ${r.groups.map((g) => `<label class="row" style="font-size:14px"><input type="checkbox" class="tg_${p.id}" value="${g.id}" style="width:22px;height:22px" ${p.teaches.includes(g.id) ? "checked" : ""}> ${esc(g.name)}${g.teacher && !p.teaches.includes(g.id) ? ` <span class="muted">(${esc(g.teacher)})</span>` : ""}</label>`).join("")}
         <button class="btn small" data-a="a4TGroups" data-v="${p.id}">Сохранить группы</button>` : ""}
-      ${a4EditBlock(p, ["last_name", "first_name", "patronymic", "phone", "lang"])}
+      ${a4EditBlock(p, ["last_name", "first_name", "patronymic", "phone", "birth_date", "lang"])}
       ${a4StatusBlock(p)}</div>` : ""}</div>`;
 }
 function a4StatusBlock(p, noDel) {
@@ -1702,7 +1727,7 @@ function a4StudentActs(p, D) {
   return btns;
 }
 
-LOADERS.admin = [async () => { await Promise.all([loadA4Home(), loadA4Stats()]); }, async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadA4Groups(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
+LOADERS.admin = [async () => { await Promise.all([loadA4Home(), loadA4Stats(), api("aCenter").then((c) => { S.d.AC = c; S.center = { phone: c.phone, hours: c.hours }; }).catch(() => {})]); }, async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadA4Groups(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
 
 Object.assign(ACT, {
   a4Exp: async () => run(async () => { if (!val("ex_comment").trim()) throw new Error("Напишите, на что потратили"); await api("expenseAdd", { amount: val("ex_amount"), comment: val("ex_comment") }); await loadA4Home(); S.ui.exp = true; render(); }, t("sent")),
@@ -1833,6 +1858,51 @@ document.addEventListener("input", (e) => {
   if (S.d.afq.trim().length < 2) { S.d.AF = null; const pos = e.target.selectionStart; S.keepScroll = true; render(); const i = document.getElementById("afq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } return; }
   afTimer = setTimeout(async () => { await run(async () => { S.d.AF = (await api("aFind", { q: S.d.afq })).students; const i0 = document.getElementById("afq"); const pos = i0 ? i0.selectionStart : 0; S.keepScroll = true; render(); const i = document.getElementById("afq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); }, 350);
 });
+
+// ---------- v31: документы сотрудника, номер центра, уведомления ----------
+function a4StaffDocBtns(p) {
+  const isT = p.roles.includes("teacher"), cur = S.ui.sdoc && S.ui.sdoc.id === p.id ? S.ui.sdoc.k : null;
+  const b = (k, l, show) => show ? `<button style="flex:1;min-height:36px;border-radius:9px;border:1px solid ${cur === k ? "#2563EB" : "#D5D8DE"};background:${cur === k ? "#EFF4FF" : "#fff"};color:${cur === k ? "#1D4ED8" : "#16181D"};font-size:12px;font-weight:600;padding:2px 4px" data-a="a4Doc" data-v="${p.id}" data-k="${k}">${l}</button>` : "";
+  let panel = "";
+  if (cur) {
+    const D = S.d.SD && S.d.SD.id === p.id ? S.d.SD.data : null;
+    const item = (x) => `<a href="${esc(x.url || "#")}" target="_blank" style="display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #ECEEF1;border-radius:9px;background:#F7F9FC;color:#16181D;text-decoration:none;font-size:13px"><span class="col" style="gap:1px"><b>${esc(x.title)}</b>${x.student ? `<span class="muted">${esc(x.student)}</span>` : ""}</span><span class="muted" style="white-space:nowrap">${esc(fmtD(x.date))} ›</span></a>`;
+    panel = !D ? loading() : cur === "cv" ? (D.cv_url ? `<a class="btn ghost small" href="${esc(D.cv_url)}" target="_blank">📄 Открыть резюме (PDF)</a>` : `<div class="muted">Резюме не загружено</div>`)
+      : (cur === "tc" ? D.teacher : D.students).length ? `<div class="col" style="gap:4px">${(cur === "tc" ? D.teacher : D.students).map(item).join("")}</div>` : `<div class="muted">${cur === "tc" ? "Учитель ещё не загружал свои сертификаты" : "Учитель ещё не загружал сертификаты учеников"}</div>`;
+  }
+  return `<div class="row" style="gap:4px">${b("cv", "📄 Резюме", true)}${b("tc", "🏅 Сертиф. учителя", isT)}${b("sc", "🎓 Сертиф. учеников", isT)}</div>${panel}`;
+}
+function a4PhoneBar() {
+  const C = S.d.AC, c = S.center || {};
+  const ph = C ? C.phone : c.phone;
+  const open = S.ui.phOpen;
+  return `<div class="card" style="gap:6px;padding:10px 14px">
+    <button style="border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#16181D;text-align:left" data-a="a4Ph">
+      <span class="col" style="gap:1px"><span class="muted" style="font-size:11px">Номер центра (кнопка «Позвонить» у учеников, родителей и учителей)</span><b style="font-size:16px">📞 ${ph ? esc(prettyPhone(ph)) : "не указан"}</b></span>
+      <span class="acc" style="white-space:nowrap">${C && C.pending ? "ждёт…" : open ? "Закрыть" : "Сменить ›"}</span></button>
+    ${C && C.pending ? `<div class="muted" style="color:#92400E">Новый номер ${esc(prettyPhone(C.pending))} ждёт одобрения любого владельца</div>` : ""}
+    ${open ? `<div class="row"><input id="ph_new" inputmode="tel" placeholder="+998 __ ___ __ __"><button class="btn small" data-a="a4PhSend">Отправить</button></div>
+      <div class="muted" style="font-size:11px">Номер сменится, когда его одобрит любой из владельцев.</div>` : ""}
+  </div>`;
+}
+Object.assign(ACT, {
+  a4Doc: async (v, el) => {
+    const k = el.dataset.k;
+    if (S.ui.sdoc && S.ui.sdoc.id === v && S.ui.sdoc.k === k) { S.ui.sdoc = null; S.keepScroll = true; return render(); }
+    S.ui.sdoc = { id: v, k }; S.keepScroll = true; render();
+    if (!(S.d.SD && S.d.SD.id === v)) await run(async () => { S.d.SD = { id: v, data: await api("aStaffDocs", { id: v }) }; S.keepScroll = true; render(); });
+  },
+  a4Ph: async () => { S.ui.phOpen = !S.ui.phOpen; S.keepScroll = true; render(); if (!S.d.AC) await run(async () => { S.d.AC = await api("aCenter"); S.keepScroll = true; render(); }); },
+  a4PhSend: async () => run(async () => {
+    const r = await api("aCenterPhone", { phone: val("ph_new") }); S.ui.phOpen = false; S.d.AC = await api("aCenter"); S.center = { phone: S.d.AC.phone, hours: S.d.AC.hours }; S.keepScroll = true; render();
+    toast(r.status === "approved" ? "Номер изменён" : "Отправлено владельцам на одобрение");
+  }),
+  noteHide: async (v) => {
+    const drop = (o) => { if (o && Array.isArray(o.notes)) o.notes = o.notes.filter((n) => n.id !== v); };
+    drop(S.d.H); drop(S.d.tg); S.keepScroll = true; render();
+    try { await api("noteHide", { id: v }); } catch (e) { toast(e.message, true); }
+  },
+});
 // сохраняем введённое в форме группы при перерисовке
 function a4Keep() { S.ui._gf = {}; for (const id of ["g_name", "g_subject", "g_format", "g_teacher", "g_start", "g_end", "g_max"]) { const e = document.getElementById(id); if (e) S.ui._gf[id] = e.value; } S.ui._gd = [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => c.value); const p = document.getElementById("g_pen"); S.ui._gp = p ? p.checked : null; S.keepScroll = true; }
 function a4Restore() { const f = S.ui._gf || {}; for (const id in f) { const e = document.getElementById(id); if (e) e.value = f[id]; } if (S.ui._gd) document.querySelectorAll(".g_day").forEach((c) => (c.checked = S.ui._gd.includes(c.value))); const p = document.getElementById("g_pen"); if (p && S.ui._gp != null) p.checked = S.ui._gp; }
@@ -1847,7 +1917,7 @@ document.addEventListener("input", (e) => {
 // v4: ВЛАДЕЛЕЦ
 // ======================================================================
 const O4NAV = { ru: ["Главная", "Финансы", "ЗП", "Блокировка", "Отзывы", "Журнал"], uz: ["Asosiy", "Moliya", "Maosh", "Bloklash", "Fikrlar", "Jurnal"], en: ["Home", "Finance", "Salary", "Blocking", "Feedback", "Log"] };
-const APPR4 = { card: ["Карта", "#E0F2FE", "#075985"], staff: ["Сотрудник", "#DBEAFE", "#1E40AF"], price: ["Цена", "#FEF3C7", "#92400E"], pay: ["Формат ЗП", "#DCFCE7", "#166534"], salaryOut: ["Выдача ЗП", "#FCE7F3", "#9D174D"], owner: ["Владелец", "#EDE9FE", "#5B21B6"] };
+const APPR4 = { phone: ["Номер центра", "#DCFCE7", "#166534"], card: ["Карта", "#E0F2FE", "#075985"], staff: ["Сотрудник", "#DBEAFE", "#1E40AF"], price: ["Цена", "#FEF3C7", "#92400E"], pay: ["Формат ЗП", "#DCFCE7", "#166534"], salaryOut: ["Выдача ЗП", "#FCE7F3", "#9D174D"], owner: ["Владелец", "#EDE9FE", "#5B21B6"] };
 const LOG4 = {
   person_add: "Добавил пользователя", person_frozen: "Заморозил пользователя", person_active: "Разморозил пользователя", person_deleted: "Удалил пользователя",
   reg_approve: "Подтвердил заявку", reg_reject: "Отклонил заявку", payment_upload: "Отправил оплату", payment_confirm: "Подтвердил оплату", payment_reject: "Отклонил оплату",
@@ -2391,7 +2461,7 @@ function o4Cards() {
   if (!tg || !tg.initData) { S.fatal = t("openInTg"); return render(); }
   try {
     const me = await api("me");
-    S.me = me.person; S.roles = me.roles; S.lang = me.person.lang || "ru";
+    S.me = me.person; S.roles = me.roles; S.lang = me.person.lang || "ru"; S.center = me.center || { phone: "", hours: "" };
     S.view = views()[0];
     if (!S.view) { S.fatal = t("soon"); return render(); }
     await openTab(0);
