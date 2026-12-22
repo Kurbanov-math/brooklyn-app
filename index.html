@@ -839,6 +839,10 @@ async function loadL(groupId, date) {
   const L = await api("tLesson", { group_id: groupId, date });
   L.kind = L.lesson ? L.lesson.grade_kind : "activity";
   L.topic = L.lesson && L.lesson.topic_no ? String(L.lesson.topic_no) : "";
+  { const pl = L.prevLesson, tc = pl && L.taskCounts ? L.taskCounts[pl.end_topic] : null;
+    L.tkind = L.lesson && L.lesson.topic_kind ? L.lesson.topic_kind : pl && pl.end_task && tc && pl.end_task < tc ? "cont" : "new";
+    L.endTopic = L.lesson && L.lesson.end_topic ? String(L.lesson.end_topic) : ""; L.endTask = L.lesson && L.lesson.end_task ? String(L.lesson.end_task) : "";
+    if (L.lesson && L.lesson.topic_kind === "cont" && L.lesson.start_topic) L.topic = String(L.lesson.start_topic); }
   S.d.L = L; S.ui.saved = false;
 }
 
@@ -850,6 +854,7 @@ function teacherGroups() {
   const groups = D.groups.length ? D.groups.map((g) => { const c = COL[g.status]; return `<button class="card" style="border:1.5px solid ${c[1]};background:${c[0]};text-align:left;color:#16181D" data-a="t4open" data-v="${g.id}">
       <div class="row between"><b style="font-size:16px">${esc(g.name)}${g.extra ? ` <span class="pill" style="background:#EDE9FE;color:#5B21B6">доступ · замена</span>` : ""}</b><span class="acc" style="font-size:13px;font-weight:600">${g.count} ›</span></div>
       <div class="muted" style="color:#3D434E">${esc(g.schedule)}${g.room ? " · " + esc(g.room) : ""}</div>
+      <div style="font-size:12px;font-weight:600;color:#1D4ED8;background:rgba(255,255,255,.7);border-radius:7px;padding:4px 8px">📝 Последнее ДЗ: ${g.lastHw ? esc(g.lastHw.replace(/урок (\d{4}-\d{2}-\d{2})/, (x, d) => "урок " + fmtD(d))) : "ещё не задавали"}</div>
       ${g.statusText ? `<div style="font-size:13px;font-weight:600;color:${c[2]}">${esc(g.statusText)}</div>` : ""}
       ${g.trials ? `<span class="pill" style="align-self:flex-start;background:#FEF3C7;color:#92400E">${esc(tt("trials", g.trials))}</span>` : ""}
     </button>`; }).join("") : `<div class="muted">${tt("noGroups")}</div>`;
@@ -959,13 +964,14 @@ function lessonView4() {
       <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
     </div>
     <div class="card" style="gap:8px">
-      <div class="row between"><b style="font-size:16px">${Number(L.date.slice(8))} ${MONTHS[S.lang][m - 1]}</b>
+      <div class="row between"><span class="col" style="gap:2px"><b style="font-size:16px">${Number(L.date.slice(8))} ${MONTHS[S.lang][m - 1]}</b>${L.lastHw ? `<span style="font-size:12px;font-weight:600;color:#1D4ED8">📝 Последнее ДЗ: ${esc(L.lastHw.replace(/урок (\d{4}-\d{2}-\d{2})/, (x, d) => "урок " + fmtD(d)))}</span>` : ""}</span>
         ${fut ? "" : `<span class="row" style="gap:6px">${L.group.penalties_enabled ? `<button class="btn small" style="height:38px;white-space:nowrap;padding:0 10px;background:${L.myFine ? "#FEE2E2" : "#fff"};color:#B91C1C;border:1.5px solid #FCA5A5" data-a="t4sf">${L.myFine ? "Штраф " + fmt(L.myFine) : "Штраф"}</button>` : ""}<label class="row" style="gap:6px;font-size:13px;color:#5F6673">${tt("topic")}<input id="t_topic" value="${esc(L.topic)}" inputmode="numeric" placeholder="—" style="width:60px;height:38px;text-align:center;font-weight:700;border:1.5px solid ${L.topic ? "#86EFAC" : "#FCA5A5"}"></label></span>`}</div>
       ${!fut && S.ui.sfOpen ? `<div class="col" style="gap:6px;background:#FEF2F2;border-radius:10px;padding:8px">
         <div style="font-size:13px;font-weight:600;color:#991B1B">Штраф учителю за этот урок — сумма пойдёт в банк группы</div>
         <div class="row"><input id="sf_amt" inputmode="numeric" placeholder="Сумма" value="${L.myFine ? fmt(L.myFine) : ""}"><button class="btn red small" data-a="t4sfSave">Сохранить</button></div>
         ${L.myFine ? `<button class="btn ghost small" data-a="t4sfSave" data-v="0">Убрать штраф</button>` : ""}</div>` : ""}
       ${fut ? `<div class="muted">${tt("future")}</div>` : `<div id="t_topic_hint" style="font-size:12px;color:${L.topic ? "#15803D" : "#B91C1C"}">${L.topic ? tt("topicOk", L.topic) : tt("topicNo")}</div>
+        ${rgBlock(L)}
         <div class="muted">${tt("actIs")}</div>
         <div class="row" style="gap:4px">${kinds.map(([id, lb]) => `<button class="btn small" style="flex:1;font-size:12px;background:${L.kind === id ? "#EFF4FF" : "#fff"};color:${L.kind === id ? "#1D4ED8" : "#16181D"};border:1px solid #D5D8DE" data-a="t4kind" data-v="${id}">${lb}</button>`).join("")}</div>`}
     </div>
@@ -1018,6 +1024,7 @@ LOADERS.teacher = [() => loadTGroups(), async () => { if (!S.d.tg) await loadTGr
 
 Object.assign(ACT, {
   t4open: async (v) => { S.ui.tg = v; S.ui.sub = null; S.ui.row = null; S.ui.rc = null; S.ui.gp = false; S.ui.mp = false; S.ui.rp = null; S.d.L = null; render(); await run(async () => { await loadL(v, tkToday()); render(); }); },
+  t4tk: async (v) => { const L = S.d.L; L.tkind = v; L.endTopic = ""; if (v === "cont") { const st = rgStart(L); if (st[0]) L.topic = String(st[0]); } if (v === "rep" && L.prevLesson && L.prevLesson.end_topic) { L.topic = String(L.prevLesson.end_topic); L.endTask = L.endTask || String(L.prevLesson.end_task || ""); } S.ui.saved = false; S.keepScroll = true; render(); },
   t4back: async () => { S.ui.tg = null; S.d.L = null; render(); await run(async () => { await loadTGroups(); render(); }); },
   t4day: async (v) => run(async () => { await loadL(S.ui.tg, v); S.ui.row = null; S.ui.rc = null; S.keepScroll = true; render(); }),
   t4month: async (v) => { S.ui.mp = false; const d = v === tkToday().slice(0, 7) ? tkToday() : v + "-01"; await run(async () => { await loadL(S.ui.tg, d < S.d.L.minDate ? S.d.L.minDate : d); render(); }); },
@@ -1039,7 +1046,7 @@ Object.assign(ACT, {
   t4flip: async (v) => { const rc = S.ui.rc; rc.marks[v] = ((rc.marks[v] ?? 0) + 1) % 3; S.keepScroll = true; render(); },
   t4rcsave: async () => { const rc = S.ui.rc, L = S.d.L; await run(async () => { const r = await api("tRecheckSave", { group_id: L.group.id, date: L.date, student_id: rc.student, submission_id: rc.data.submission.id, total: rc.total, marks: rc.marks }); const row = L.rows.find((x) => x.id === rc.student); row.hw1 = r.hw1v; row.hw2 = r.hw2v; S.ui.rc = null; S.keepScroll = true; render(); }, t("sent")); },
   t4save: async (v, el) => { const L = S.d.L; const bad = L.rows.find((r) => !markOk(r.hw1, 6) || !markOk(r.hw2, 6) || !markOk(r.act, 5)); if (bad) return toast(bad.full_name + ": " + tt("legend"), true);
-    el.disabled = true; await run(async () => { await api("tLessonSave", { group_id: L.group.id, date: L.date, topic_no: L.topic, grade_kind: L.kind, rows: L.rows }); await loadL(L.group.id, L.date); S.ui.saved = true; S.keepScroll = true; render(); }); el.disabled = false; },
+    el.disabled = true; await run(async () => { await api("tLessonSave", { group_id: L.group.id, date: L.date, topic_no: L.topic, grade_kind: L.kind, rows: L.rows, topic_kind: L.tkind, end_topic: L.endTopic, end_task: L.endTask }); await loadL(L.group.id, L.date); S.ui.saved = true; S.keepScroll = true; render(); }); el.disabled = false; },
   t4test: async () => { S.ui.sub = "test"; S.d.T = null; render(); await run(async () => { S.d.T = await api("tTest", { group_id: S.d.L.group.id, date: S.d.L.date }); render(); }); },
   t4testback: async () => { S.ui.sub = null; render(); },
   t4testsave: async () => { const rows = [...document.querySelectorAll(".tts")].map((i) => ({ id: i.dataset.id, score: i.value, full_name: (S.d.T.rows.find((r) => r.id === i.dataset.id) || {}).full_name })); await run(async () => { await api("tTestSave", { group_id: S.d.L.group.id, date: val("tt_date"), rows }); S.d.T = await api("tTest", { group_id: S.d.L.group.id, date: val("tt_date") }); render(); }, t("sent")); },
@@ -1062,8 +1069,12 @@ document.addEventListener("input", (e) => {
     const ok = markOk(r[el.dataset.f], Number(el.dataset.max)); el.style.borderColor = ok ? "#D5D8DE" : "#DC2626"; el.style.background = ok ? "#fff" : "#FEF2F2"; S.ui.saved = false;
   } else if (el.classList.contains("tfs")) {
     const r = L.rows.find((x) => x.id === el.dataset.id); r.fineSum = el.value.replace(/\D/g, ""); el.value = r.fineSum;
+  } else if (el.id === "t_et" || el.id === "t_ek") {
+    const v2 = el.value.replace(/\D/g, "").slice(0, 4); el.value = v2; if (el.id === "t_et") L.endTopic = v2; else L.endTask = v2; S.ui.saved = false;
+    const box = document.getElementById("t_rgsum"); if (box) { const r = rgCalc(L); box.textContent = r.text; box.style.background = r.ok ? "#F0FDF4" : "#FEF2F2"; box.style.color = r.ok ? "#166534" : "#991B1B"; }
   } else if (el.id === "t_topic") {
     L.topic = el.value.replace(/\D/g, "").slice(0, 4); el.value = L.topic; el.style.borderColor = L.topic ? "#86EFAC" : "#FCA5A5";
+    { const box = document.getElementById("t_rgsum"); if (box) { const r = rgCalc(L); box.textContent = r.text; box.style.background = r.ok ? "#F0FDF4" : "#FEF2F2"; box.style.color = r.ok ? "#166534" : "#991B1B"; } const st = document.getElementById("t_rgstart"); if (st) st.textContent = rgCalc(L).startText; }
     const h = document.getElementById("t_topic_hint"); if (h) { h.textContent = L.topic ? tt("topicOk", L.topic) : tt("topicNo"); h.style.color = L.topic ? "#15803D" : "#B91C1C"; }
   } else if (el.id === "rc_total" && S.ui.rc) {
     const n = Math.max(1, Math.min(200, Number(el.value.replace(/\D/g, "")) || 1)); S.ui.rc.total = n;
@@ -1227,7 +1238,12 @@ function spHome() {
     .concat(H.group.penalties_enabled ? [[sp("fine"), sel.fine ? `${fmt(sel.fine.sum)} · ${sel.fine.reason}` : sp("none"), sel.fine ? "#B91C1C" : "#16181D"]] : []) : [];
   const wdIdx = sd ? ((sd.getUTCDay() + 6) % 7) + 1 : 0;
   const notes = notesTop((H.notes || []).filter((n) => !isParentView() || !n.about_id || !H.student || n.about_id === H.student.id));
-  return `${childChips()}${notes}${tiles}
+  const debt = !isParentView() && (H.hwDebt || []).length ? `<div style="background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+      <b style="font-size:15px;color:#991B1B">📚 Нужно сдать ДЗ</b>
+      <div style="font-size:13px;color:#7F1D1D">Вы были на уроке, но не сдали домашнее задание:</div>
+      ${H.hwDebt.map((x) => `<button style="min-height:40px;border:1px solid #FCA5A5;border-radius:9px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px;color:#16181D;text-align:left" data-a="hwDebtGo" data-v="${x.number}"><span style="font-size:14px"><b>№${x.number}</b> ${esc(x.title && x.title !== "Тема №" + x.number ? x.title : "")}</span><span style="font-size:12px;color:#B91C1C;font-weight:700;white-space:nowrap">урок ${esc(fmtD(x.date))} · Сдать ›</span></button>`).join("")}
+      <div style="font-size:11px;color:#7F1D1D">Бот будет напоминать каждый день в 18:00, пока за тему не будет хотя бы 2 по ДЗ-1 или ДЗ-2.</div></div>` : "";
+  return `${childChips()}${notes}${debt}${tiles}
     <div class="card" style="gap:6px">
       <div class="row between"><button class="btn ghost small" data-a="spMonth" data-v="-1">‹</button><b>${sp("journal")} · ${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="spMonth" data-v="1">›</button></div>
       <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
@@ -1291,8 +1307,9 @@ function spHw() {
   const chips = childChips();
   if (!D.topics.length) return chips + `<div class="muted">${sp("noTopics")}</div>`;
   return chips + `<div class="muted">${sp("hwPick")}</div>` + D.topics.map((t) => {
-    const lbl = t.status === "checked" ? `ДЗ-1: ${t.hw1 ?? "—"} · ДЗ-2: ${t.hw2 ?? "—"}` : t.status === "submitted" ? sp("hwWait") : sp("hwNew");
-    const c = t.status === "checked" ? gradeColor(t.hw1) : t.status === "submitted" ? ["#E0E7FF", "#3730A3"] : ["#FEF3C7", "#92400E"];
+    const tm = t.submitted_at ? new Date(t.submitted_at).toTimeString().slice(0, 5) : "";
+    const lbl = t.debt && t.status !== "submitted" ? "Долг · сдать" : t.status === "checked" ? `ДЗ-1: ${t.hw1 ?? "—"} · ДЗ-2: ${t.hw2 ?? "—"}` : t.status === "submitted" ? sp("hwWait") + (tm ? " · " + tm : "") : sp("hwNew");
+    const c = t.debt && t.status !== "submitted" ? ["#FEE2E2", "#991B1B"] : t.status === "checked" ? gradeColor(t.hw1) : t.status === "submitted" ? ["#E0E7FF", "#3730A3"] : ["#FEF3C7", "#92400E"];
     return `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spTopic" data-v="${t.number}"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><b style="flex:1">${esc(t.title || "Тема №" + t.number)}</b><span class="pill" style="background:${c[0]};color:${c[1]}">${lbl}</span></button>`;
   }).join("");
 }
@@ -1300,15 +1317,21 @@ function hwTopic4() {
   const D = S.d.HT; const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="spTopic" data-v="">‹ ${sp("topics")}</button>`;
   if (!D) return back + loading();
   const sub = D.submission;
-  const upload = `<button class="btn" style="background:#229ED9" data-a="spHwTg">📷 Сдать фото через Telegram</button>
-    <div class="muted" style="text-align:center">или загрузите здесь:</div>
-    <label class="btn dash" style="display:flex;align-items:center;justify-content:center">+ ${sp("addPhotos")}<input id="hw_files" type="file" accept="image/*" multiple style="display:none"></label>
-    <div class="muted" id="hw_count">${sp("photosN", 0)}</div>
-    <button class="btn" data-a="spHwSend">${sp("sendCheck")}</button>`;
+  const upload = hwPicker(false);
   let body = "";
   if (!sub && isParentView()) body = `<div class="muted">Ученик ещё не сдал ДЗ</div>`;
   else if (!sub) body = (D.lessonStart ? `<div class="muted" style="color:#C2410C">${esc(sp("lessonStart", D.lessonStart))}</div>` : "") + upload;
-  else if (sub.status === "submitted") body = `<div class="card yellow-card" style="padding:10px"><b style="color:#92400E">${sp("hwWait")}</b></div>`;
+  else if (sub.status === "submitted") {
+    const t0 = new Date(sub.submitted_at), tm = String(t0.getHours()).padStart(2, "0") + ":" + String(t0.getMinutes()).padStart(2, "0");
+    const before = D.nextStart && t0 < new Date(D.nextStart);
+    const fl = sub.files || [];
+    body = `<div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px">
+        <b style="color:#166534">✅ Отправлено ${t0.toDateString() === new Date().toDateString() ? "сегодня" : fmtD(sub.submitted_at.slice(0, 10))} в ${tm} · ${fl.length} фото</b>
+        <span style="font-size:13px;color:#166534">${before ? "До начала урока — пойдёт в ДЗ-1. " : ""}Саппорт проверит всё вместе и пришлёт результат в бот.</span></div>
+      ${isParentView() ? "" : `<b style="font-size:13px">Отправленные фото</b>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${fl.map((f, i) => `<div style="position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#DCFCE7"><img src="${esc(f.url || "")}" alt="фото ${i + 1}" style="width:100%;height:100%;object-fit:cover">${sub.opened ? "" : `<button aria-label="Удалить фото" style="position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:13px;border:0;background:rgba(15,23,42,.7);color:#fff;font-size:14px;line-height:26px;padding:0" data-a="hwDel" data-v="${f.id}">×</button>`}</div>`).join("")}</div>
+      ${sub.opened ? `<div class="muted" style="color:#92400E">Саппорт уже проверяет — досдать или удалить фото нельзя.</div>` : `<div class="muted" style="font-size:12px">Забыли фото или отправили не то? Пока саппорт не начал проверку, можно досдать или удалить.</div>${hwPicker(true)}`}`}`;
+  }
   else {
     const total = sub.total || Object.keys(sub.marks).length;
     const grid = Array.from({ length: total }, (_, i) => { const x = Number(sub.marks[i + 1] ?? 0); return `<div style="height:40px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:600;background:${x === 2 ? "#DCFCE7" : x === 1 ? "#DBEAFE" : "#FEE2E2"};color:${x === 2 ? "#166534" : x === 1 ? "#1E40AF" : "#991B1B"}"><span>${i + 1}</span><span style="font-size:12px">${x === 2 ? "✓✓" : x === 1 ? "✓" : "✗"}</span></div>`; }).join("");
@@ -1320,7 +1343,7 @@ function hwTopic4() {
       <b class="bad" style="font-size:14px">${sp("redo")}: ${wrong.length ? wrong.join(", ") : sp("nothing")}</b>
       ${sub.hw1 !== "6" && !isParentView() ? `<div class="col" style="border-top:1px solid #ECEEF1;padding-top:10px"><div class="muted">${sp("redoHint")}</div>${upload}</div>` : ""}`;
   }
-  return `${back}<div class="card"><span class="muted">№${D.number}</span><b style="font-size:17px">${esc(D.title || "Тема №" + D.number)}</b>${D.homework_text ? `<div style="font-size:14px">${esc(D.homework_text)}</div>` : ""}${body}</div>`;
+  return `${back}<div class="card"><span class="muted">№${D.number}</span><b style="font-size:17px">${esc(D.title || "Тема №" + D.number)}</b>${D.range ? `<div style="font-size:13px;font-weight:600;color:#1D4ED8;background:#EFF4FF;border-radius:8px;padding:6px 8px">📝 ДЗ: ${esc(D.range.text)} (урок ${esc(fmtD(D.range.date))})</div>` : ""}${D.homework_text ? `<div style="font-size:14px">${esc(D.homework_text)}</div>` : ""}${body}</div>`;
 }
 
 function spAnswers() {
@@ -1361,10 +1384,13 @@ Object.assign(ACT, {
     await run(async () => { await api("payUpload", { student_id: sid(), amount: val("pay_amount"), data }); S.d.P = await spApi("payState", { student_id: sid() }); render(); }, t("sent")); el.disabled = false; },
   spHwTg: async () => run(async () => { await spApi("sHwTgStart", { number: Number(S.ui.hwTopic) }); toast("Бот ждёт фото — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
   spPayTg: async () => run(async () => { await api("payTgStart", { student_id: sid(), amount: val("pay_amount") }); toast("Бот ждёт скриншот — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
-  spTopic: async (v) => { S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await spApi("sHw"); render(); }); },
-  spHwSend: async (v, el) => { const fs = [...(document.getElementById("hw_files").files || [])]; if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true;
+  spTopic: async (v) => { HWP.length = 0; S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await spApi("sHw"); render(); }); },
+  hwDebtGo: async (v) => { S.tab = 1; S.ui.hwTopic = String(v); S.d.HT = null; render(); await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); },
+  hwUnpick: async (v) => { HWP.splice(Number(v), 1); S.keepScroll = true; render(); },
+  hwDel: async (v) => { if (!confirm("Удалить это фото?")) return; await run(async () => { await spApi("sHwFileDel", { id: v }); S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); S.keepScroll = true; render(); }); },
+  spHwSend: async (v, el) => { const fs = HWP.slice(); if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true;
     const files = []; for (const f of fs) files.push(await fileB64(f));
-    await run(async () => { await spApi("sHwUpload", { number: Number(S.ui.hwTopic), files }); S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
+    await run(async () => { await spApi("sHwUpload", { number: Number(S.ui.hwTopic), files }); HWP.length = 0; S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
   spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await spApi("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
   spWatch: async (v) => run(async () => { const r = await spApi("sVideoSend", { student_id: sid(), topic_id: v });
     toast(r.mode === "again" ? "Видео уже в чате с ботом — бот показал, где оно" : r.mode === "updated" ? "Методист обновил видео — отправлена новая версия" : sp("videoSent"));
@@ -1377,7 +1403,21 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "sp_aq") { S.ui.aq = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById("sp_aq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
   if (e.target.id === "sp_vq") { S.ui.vq = e.target.value; const pos = e.target.selectionStart; render(); const i = document.getElementById("sp_vq"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }
 });
-document.addEventListener("change", (e) => { if (e.target.id === "hw_files") { const el = document.getElementById("hw_count"); if (el) el.textContent = sp("photosN", e.target.files.length); } });
+// v36: одна кнопка сдачи ДЗ — выбранные фото копятся в HWP, видны миниатюры с ×
+const HWP = [];
+function hwPicker(more) {
+  if (!HWP.length) return `<label class="btn" style="display:flex;align-items:center;justify-content:center;height:52px;font-size:16px;font-weight:700">📷 ${more ? "Досдать фото" : "Сдать фото"}<input class="hw_pick" type="file" accept="image/*" multiple style="display:none"></label>
+    ${more ? "" : `<div class="muted" style="text-align:center;font-size:12px">Сфотографируйте решение или выберите фото из галереи — можно сразу несколько</div>`}`;
+  return `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${HWP.map((f, i) => `<div style="position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#E5E7EB"><img src="${f._url}" alt="фото ${i + 1}" style="width:100%;height:100%;object-fit:cover"><button aria-label="Убрать фото" style="position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:13px;border:0;background:rgba(15,23,42,.7);color:#fff;font-size:14px;line-height:26px;padding:0" data-a="hwUnpick" data-v="${i}">×</button></div>`).join("")}
+      <label aria-label="Добавить ещё фото" style="aspect-ratio:3/4;border-radius:8px;border:1.5px dashed #93C5FD;background:#EFF6FF;color:#1D4ED8;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer">+<input class="hw_pick" type="file" accept="image/*" multiple style="display:none"></label></div>
+    <button class="btn green" style="height:52px;font-size:16px;font-weight:700" data-a="spHwSend">✅ ${more ? "Досдать" : "Отправить на проверку"} · ${HWP.length} фото</button>
+    <div class="muted" style="text-align:center;font-size:12px">Нажмите × чтобы убрать лишнее фото, + чтобы добавить</div>`;
+}
+document.addEventListener("change", (e) => {
+  if (!e.target.classList || !e.target.classList.contains("hw_pick")) return;
+  for (const f of e.target.files || []) { if (HWP.length >= 15) { toast("Не больше 15 фото за раз", true); break; } f._url = URL.createObjectURL(f); HWP.push(f); }
+  S.keepScroll = true; render();
+});
 
 // ======================================================================
 // v4: АДМИНИСТРАТОР
@@ -1998,6 +2038,42 @@ document.addEventListener("input", (e) => {
   S.ui.anQ = e.target.value; clearTimeout(anTimer);
   anTimer = setTimeout(async () => { S.ui.anText = val("an_text"); try { S.d.anFound = (await api("aPeopleFind", { q: S.ui.anQ })).people; } catch { S.d.anFound = []; } const pos = e.target.selectionStart; S.keepScroll = true; render(); const i = document.getElementById("an_q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, 350);
 });
+
+// ---------- v36: тип урока и диапазон заданий ----------
+function rgStart(L) {
+  const pl = L.prevLesson, tcs = L.taskCounts || {};
+  if (L.tkind === "cont" && pl && pl.end_topic && pl.end_task) { const tc = tcs[pl.end_topic]; return tc && pl.end_task >= tc ? [pl.end_topic + 1, 1] : [pl.end_topic, pl.end_task + 1]; }
+  return [Number(L.topic) || 0, 1];
+}
+function rgCalc(L) {
+  const tcs = L.taskCounts || {}, st = rgStart(L);
+  const et = Number(L.endTopic) || st[0], ek = Number(L.endTask) || 0;
+  const rng = (t, a, b) => `№${t}: задания ${a}–${b}${tcs[t] ? " (из " + tcs[t] + ")" : ""}`;
+  const startText = st[0] ? `тема №${st[0]}, задание №${st[1]}${L.tkind === "cont" ? " (продолжение)" : ""}` : "— укажите номер темы";
+  if (L.tkind === "cont" && !(L.prevLesson && L.prevLesson.end_task)) return { ok: false, startText: "—", text: "У прошлого урока не указано, где закончили — выберите «Новая тема»" };
+  if (!st[0]) return { ok: false, startText, text: "Укажите номер темы" };
+  if (!ek) return L.tkind === "rep" ? { ok: true, startText, text: "Повторение: ДЗ остаётся прежним; решённые в прошлый раз задачи уже засчитаны ✓✓" } : { ok: false, startText, text: "Впишите задание, на котором закончили — ученики и саппорт увидят, до какого задания ДЗ" };
+  if (et < st[0] || (et === st[0] && ek < st[1])) return { ok: false, startText, text: `Конец не может быть раньше начала (№${st[0]}, задание ${st[1]})` };
+  if (L.tkind === "rep") return { ok: true, startText, text: "Повторение: ДЗ — " + rng(et, 1, ek) + "; решённые в прошлый раз задачи уже засчитаны ✓✓" };
+  return { ok: true, startText, text: "ДЗ: " + (et === st[0] ? rng(et, st[1], ek) : rng(st[0], st[1], tcs[st[0]] || "…") + " и " + rng(et, 1, ek)) };
+}
+function rgBlock(L) {
+  const HINT = { new: "Первый урок по теме. ДЗ-1 — до начала следующего урока, ДЗ-2 — после. Не сдал к следующему уроку — бот начнёт напоминать.",
+    cont: "Продолжаете объяснять тему. ДЗ по теме и напоминания начнут считаться только после последнего урока этой темы.",
+    rep: "Тема повторяется. Все задачи, которые ученик уже решил в прошлый раз (✓✓ и ✓), автоматически засчитываются как ✓✓ в ДЗ-1 этого урока — решать нужно только остальные." };
+  const r = rgCalc(L), st = rgStart(L);
+  return `<div class="col" style="gap:6px;background:#F7F9FC;border-radius:10px;padding:8px">
+    <span class="muted" style="font-size:12px">Этот урок по теме:</span>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">${[["new", "Новая тема"], ["cont", "Продолжение"], ["rep", "Повторение"]].map(([id, l]) => `<button class="btn small" style="min-height:38px;background:${L.tkind === id ? "#2563EB" : "#fff"};color:${L.tkind === id ? "#fff" : "#16181D"};border:1.5px solid ${L.tkind === id ? "#2563EB" : "#D5D8DE"};font-size:12px" data-a="t4tk" data-v="${id}">${l}</button>`).join("")}</div>
+    <div style="font-size:12px;color:#3D434E">${HINT[L.tkind]}</div>
+    <span class="muted" style="font-size:13px">Начали с:</span><div class="row" style="gap:6px;font-size:13px"><span id="t_rgstart" style="flex:1;min-height:38px;border-radius:9px;background:#EEF2F7;display:flex;align-items:center;padding:0 10px;font-weight:700">${esc(r.startText)}</span></div>
+    <span class="muted" style="font-size:13px">Закончили на:</span>
+    <div class="row" style="gap:8px;font-size:13px">
+      <label class="row" style="gap:4px;flex:1;white-space:nowrap">тема №<input id="t_et" value="${esc(L.endTopic || (st[0] ? String(st[0]) : ""))}" inputmode="numeric" style="width:56px;height:38px;text-align:center;font-weight:700"></label>
+      <label class="row" style="gap:4px;flex:1;white-space:nowrap">задание №<input id="t_ek" value="${esc(L.endTask || "")}" placeholder="—" inputmode="numeric" style="width:60px;height:38px;text-align:center;font-weight:700"></label></div>
+    <div id="t_rgsum" style="border-radius:9px;padding:8px 10px;font-size:13px;font-weight:600;background:${r.ok ? "#F0FDF4" : "#FEF2F2"};color:${r.ok ? "#166534" : "#991B1B"}">${esc(r.text)}</div>
+  </div>`;
+}
 // v35: в форме сотрудника прячем группы уже выбранных предметов
 document.addEventListener("change", (e) => {
   if (!e.target.classList || !e.target.classList.contains("sa_sub")) return;
@@ -2242,6 +2318,7 @@ function m4Form(kind) {
   return `<div class="card" style="border:1.5px solid #2563EB">
     <b>${kind === "video" ? (f.redo ? "Перезапись видео" : "Загрузить видео") : (f.redo ? "Перезапись ответов" : "Загрузить ответы")}</b>
     <div class="row"><input id="mf_num" style="width:90px" placeholder="№" inputmode="numeric" value="${esc(f.number || "")}"><input id="mf_title" placeholder="Название темы" value="${esc(f.title || "")}"></div>
+    ${kind === "answers" ? `<label class="f">Сколько заданий в теме (для учеников и саппорта: «задания 1–48 из 80»)<input id="mf_tasks" inputmode="numeric" placeholder="например, 80" value="${esc(f.tasks || "")}"></label>` : ""}
     ${kind === "answers" ? `<label class="btn dash" style="display:flex;align-items:center;justify-content:center">+ Выбрать фото ответов<input id="mf_files" type="file" accept="image/*" multiple style="display:none"></label><div class="muted" id="mf_count">Выбрано фото: 0</div>${f.redo ? `<div class="muted" style="color:#B91C1C">Старые фото этой темы будут заменены новыми.</div>` : ""}`
       : `<div class="muted">После нажатия бот напишет вам в чат. Отправьте ему видео одним сообщением в течение 30 минут.${f.redo ? " Старое видео будет заменено." : ""}</div>`}
     <div class="row"><button class="btn" style="flex:1" data-a="${kind === "video" ? "m4VReq" : "m4ASave"}">${kind === "video" ? "Готово — отправлю видео боту" : "Сохранить"}</button><button class="btn ghost" data-a="m4Form" data-v="">Отмена</button></div></div>`;
@@ -2287,7 +2364,7 @@ Object.assign(ACT, {
   m4VView: async (v) => run(async () => { await api("mVideoView", { topic_id: v }); }, "Видео отправлено вам в чат с ботом"),
   m4ASave: async (v, el) => { const fs = [...(document.getElementById("mf_files").files || [])]; if (!fs.length) return toast("Выберите фото ответов", true);
     el.disabled = true; const files = []; for (const f of fs) files.push(await fileB64(f));
-    await run(async () => { await api("mAnswersSave", { subject_id: S.d.msub, number: val("mf_num"), title: val("mf_title"), files }); S.ui.mform = null; await loadM4Topics(); render(); }, "Ответы сохранены"); el.disabled = false; },
+    await run(async () => { await api("mAnswersSave", { subject_id: S.d.msub, number: val("mf_num"), title: val("mf_title"), task_count: val("mf_tasks"), files }); S.ui.mform = null; await loadM4Topics(); render(); }, "Ответы сохранены"); el.disabled = false; },
   m4AView: async (v) => { S.ui.mview = v || null; S.d.MA = null; render(); if (v) await run(async () => { S.d.MA = await api("mAnswers", { topic_id: v }); render(); }); },
 });
 document.addEventListener("input", (e) => {
@@ -2318,7 +2395,7 @@ function su4Check() {
   const list = items.length ? items.map((x) => `<button class="card" style="border:0;text-align:left;color:#16181D" data-a="su4Open" data-v="${x.id}">
       <div class="row between"><b>${esc(x.student)}</b>${mode === "checked" ? `<span class="pill" style="background:#DCFCE7;color:#166534">ДЗ-1: ${esc(x.hw1 ?? "—")} · ДЗ-2: ${esc(x.hw2 ?? "—")}</span>` : `<span class="muted">${x.files} фото</span>`}</div>
       <div style="font-size:14px">Тема №${esc(x.number)} ${esc(x.title)}</div>
-      <div class="muted">${esc(x.group)} · ${mode === "checked" ? `проверил: ${esc(x.checker)} · ${esc(fmtDT(x.checked_at))}` : `сдано ${esc(fmtDT(x.submitted_at))}`}</div></button>`).join("")
+      <div class="muted">${esc(x.group)} · ${mode === "checked" ? `проверил: ${esc(x.checker)} · ${esc(fmtDT(x.checked_at))}` : `сдано ${esc(fmtDT(x.submitted_at))}${x.more_at ? ` · досдано ${esc(fmtDT(x.more_at).slice(-5))}` : ""}`}</div></button>`).join("")
     : `<div class="muted">${mode === "checked" ? "Проверенных пока нет" : "Все ДЗ проверены 👍"}</div>`;
   return `${tog}${chips}${mode === "new" && items.length ? `<div class="muted">Сначала самые старые. Всего: ${items.length}</div>` : ""}${list}`;
 }
@@ -2332,11 +2409,14 @@ function su4Work() {
       ${f.url ? `<img src="${esc(f.url)}" style="width:100%;border-radius:8px;border:1px solid #E3E5E9" data-a="su4Img" data-v="${i}">` : ""}</div>`).join("") : `<div class="muted">Фото нет</div>`;
   const ans = W.answers.length ? `<button class="btn ghost" data-a="su4Ans">${S.ui.suans ? "Скрыть ответы" : `Показать ответы методиста (${W.answers.length} стр.)`}</button>
       ${S.ui.suans ? W.answers.map((u) => u ? `<img src="${esc(u)}" style="width:100%;border-radius:8px;border:1px solid #E3E5E9">` : "").join("") : ""}` : `<div class="muted">Ответов методиста к этой теме нет</div>`;
-  const grid = total ? Array.from({ length: total }, (_, i) => { const x = marks[i + 1] ?? 0; return `<button class="btn small" style="height:40px;padding:0;font-size:12px;background:${x === 2 ? "#DCFCE7" : x === 1 ? "#DBEAFE" : "#FEE2E2"};color:${x === 2 ? "#166534" : x === 1 ? "#1E40AF" : "#991B1B"}" data-a="su4Flip" data-v="${i + 1}">${i + 1} ${x === 2 ? "✓✓" : x === 1 ? "✓" : "✗"}</button>`; }).join("") : "";
+  const LK = W.locked || [];
+  for (const k of LK) if (k <= (total || 0)) marks[k] = 2;
+  const grid = total ? Array.from({ length: total }, (_, i) => { const x = marks[i + 1] ?? 0; if (LK.includes(i + 1)) return `<button class="btn small" style="height:40px;padding:0;font-size:12px;background:#BBF7D0;color:#14532D" disabled>${i + 1} ✓✓🔒</button>`; return `<button class="btn small" style="height:40px;padding:0;font-size:12px;background:${x === 2 ? "#DCFCE7" : x === 1 ? "#DBEAFE" : "#FEE2E2"};color:${x === 2 ? "#166534" : x === 1 ? "#1E40AF" : "#991B1B"}" data-a="su4Flip" data-v="${i + 1}">${i + 1} ${x === 2 ? "✓✓" : x === 1 ? "✓" : "✗"}</button>`; }).join("") : "";
   const two = total ? Object.entries(marks).filter(([k, v]) => k <= total && v === 2).length : 0, any = total ? Object.entries(marks).filter(([k, v]) => k <= total && v >= 1).length : 0;
   return `${bk}<div class="card">
       <b style="font-size:17px">${esc(W.student)}</b>
       <div style="font-size:14px">Тема №${esc(W.number)} ${esc(W.title)}</div>
+      ${W.range ? `<div style="font-size:13px;font-weight:700;color:#1D4ED8">📝 Проверять: ${esc(W.range)}</div>` : ""}
       <div class="muted">${esc(W.group)}${W.lessonStart ? ` · начало урока: ${esc(W.lessonStart)}` : " · учитель ещё не провёл урок по этой теме"}</div>
       ${W.prev ? `<div class="muted" style="color:#92400E">Это досдача. Прошлая проверка: ДЗ-1 ${esc(W.prev.hw1 ?? "—")}, ДЗ-2 ${esc(W.prev.hw2 ?? "—")}</div>` : ""}
     </div>
@@ -2346,6 +2426,7 @@ function su4Work() {
       <b>Отметки</b>
       <div class="muted" style="font-size:12px">✓✓ — решено до урока · ✓ — после начала урока · ✗ — неверно. Нажимайте на задачу по кругу.</div>
       <label class="row" style="font-size:14px">Задач в ДЗ <input id="su_total" value="${total || ""}" placeholder="—" inputmode="numeric" style="width:70px;height:36px;text-align:center"></label>
+      ${LK.length ? `<div style="background:#F0FDF4;border:1px solid #86EFAC;border-radius:9px;padding:8px 10px;font-size:12px;color:#166534;font-weight:600">🔁 Повторение темы: задачи ${LK.join(", ")} решены в прошлый раз — они уже засчитаны как ✓✓ (в ДЗ-1). Проверяйте только остальные.</div>` : ""}
       ${total ? `<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">${grid}</div>
         <div class="row" style="gap:4px"><button class="btn small ghost" style="flex:1" data-a="su4All" data-v="2">Все ✓✓</button><button class="btn small ghost" style="flex:1" data-a="su4All" data-v="1">Все ✓</button><button class="btn small ghost" style="flex:1" data-a="su4All" data-v="0">Все ✗</button></div>
         <div style="font-size:14px;font-weight:700">ДЗ-1: ${g6su(two, total)} (${two}/${total}) · ДЗ-2: ${g6su(any, total)} (${any}/${total})</div>
@@ -2365,8 +2446,8 @@ Object.assign(ACT, {
   },
   su4Img: async (v) => { const f = S.d.SW.files[Number(v)]; if (f && f.url) { if (tg && tg.openLink) tg.openLink(f.url); else window.open(f.url, "_blank"); } },
   su4Ans: async () => { S.ui.suans = !S.ui.suans; S.keepScroll = true; render(); },
-  su4Flip: async (v) => { S.ui.sumarks[v] = ((S.ui.sumarks[v] ?? 0) + 1) % 3; S.keepScroll = true; render(); },
-  su4All: async (v) => { for (let i = 1; i <= S.ui.sutotal; i++) S.ui.sumarks[i] = Number(v); S.keepScroll = true; render(); },
+  su4Flip: async (v) => { if ((S.d.SW.locked || []).includes(Number(v))) return; S.ui.sumarks[v] = ((S.ui.sumarks[v] ?? 0) + 1) % 3; S.keepScroll = true; render(); },
+  su4All: async (v) => { for (let i = 1; i <= S.ui.sutotal; i++) if (!(S.d.SW.locked || []).includes(i)) S.ui.sumarks[i] = Number(v); S.keepScroll = true; render(); },
   su4Save: async (v, el) => { el.disabled = true; await run(async () => { const r = await api("spSave", { id: S.ui.sw, total: S.ui.sutotal, marks: S.ui.sumarks }); toast(r.noLesson ? "Сохранено. Урока по этой теме в журнале ещё нет — оценки туда не попали" : "Проверено ✅"); S.ui.sw = null; S.d.SW = null; await loadSuQueue(); render(); }); el.disabled = false; },
 });
 document.addEventListener("change", (e) => {
