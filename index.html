@@ -278,9 +278,10 @@ function render() {
     <div class="head">
       <div class="row between">
         <div class="col" style="gap:2px"><div class="sub">${esc(t(S.view))}</div><div class="name">${esc(S.me.first_name)}</div></div>
-        <div></div>
+        <div>${S.view === "admin" ? a4PhoneIcon() : ""}</div>
       </div>
       ${vs.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap">${vs.map((v) => `<button class="chip ${S.view === v ? "on" : ""}" data-a="view" data-v="${v}">${esc(t(v))}</button>`).join("")}</div>` : ""}
+      ${S.view === "admin" ? a4HeadExtra() : ""}
     </div>
     <div class="main">${body()}</div>
     ${nav.length ? `<div class="nav">${nav.map((n, i) => `<button class="${S.tab === i ? "on" : ""}" data-a="tab" data-v="${i}">${esc(n)}</button>`).join("")}</div>` : ""}`;
@@ -291,7 +292,7 @@ function render() {
 function body() {
   if (S.view === "owner") return [o4Home, o4Fin, o4Sal, o4Block, ownerFb, o4Log][S.tab]();
   if (S.view === "teacher") return [teacherGroups, teacherLink, teacherFin, teacherCerts][S.tab]();
-  if (S.view === "admin") return a4PhoneBar() + [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
+  if (S.view === "admin") return [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
   if (S.view === "finance") return [fiHome, fiCash, fiStudents, a4Sal][S.tab]();
   if (S.view === "support") return [su4Check, teacherFin, feedbackView][S.tab]();
   if (S.view === "methodist") return [m4Home, m4Videos, m4Answers][S.tab]();
@@ -847,7 +848,7 @@ function teacherGroups() {
   const D = S.d.tg; if (!D) return loading();
   const COL = { red: ["#FEF2F2", "#FCA5A5", "#B91C1C"], green: ["#F0FDF4", "#86EFAC", "#15803D"], none: ["#FFFFFF", "#FFFFFF", "#5F6673"] };
   const groups = D.groups.length ? D.groups.map((g) => { const c = COL[g.status]; return `<button class="card" style="border:1.5px solid ${c[1]};background:${c[0]};text-align:left;color:#16181D" data-a="t4open" data-v="${g.id}">
-      <div class="row between"><b style="font-size:16px">${esc(g.name)}</b><span class="acc" style="font-size:13px;font-weight:600">${g.count} ›</span></div>
+      <div class="row between"><b style="font-size:16px">${esc(g.name)}${g.extra ? ` <span class="pill" style="background:#EDE9FE;color:#5B21B6">доступ · замена</span>` : ""}</b><span class="acc" style="font-size:13px;font-weight:600">${g.count} ›</span></div>
       <div class="muted" style="color:#3D434E">${esc(g.schedule)}${g.room ? " · " + esc(g.room) : ""}</div>
       ${g.statusText ? `<div style="font-size:13px;font-weight:600;color:${c[2]}">${esc(g.statusText)}</div>` : ""}
       ${g.trials ? `<span class="pill" style="align-self:flex-start;background:#FEF3C7;color:#92400E">${esc(tt("trials", g.trials))}</span>` : ""}
@@ -1424,7 +1425,7 @@ function a4Home() {
     ${h.transfers.length ? sec("Трансферы", h.transfers.length) + h.transfers.map((x) => `<div class="card yellow-card">
       <b>${esc(x.student && x.student.full_name)}</b><div class="muted">${esc(x.fromg && x.fromg.name)} → ${esc(x.tog && x.tog.name)} · ${esc(x.by && x.by.full_name)}</div>
       <div class="row"><button class="btn green" style="flex:1" data-a="a4TrOk" data-v="${x.id}">Подтвердить</button><button class="btn red" data-a="a4TrNo" data-v="${x.id}">Отклонить</button></div></div>`).join("") : ""}
-    ${a4Stats()}
+    ${a4Announce()}
 
 `;
 }
@@ -1490,7 +1491,9 @@ function a4AddStaff() {
     <div class="muted">Должность *</div>
     <div class="row" style="flex-wrap:wrap;gap:6px">${roles.map((x) => `<button class="btn small ${role === x ? "" : "ghost"}" data-a="a4SRole" data-v="${x}">${ROLE4[x]}</button>`).join("")}</div>
     ${role !== "admin" && role !== "finance" ? `<div class="muted">Предмет *</div>${r.subjects.map((s) => `<label class="row" style="font-size:14px"><input type="checkbox" class="sa_sub" value="${s.id}" style="width:22px;height:22px"> ${esc(s.name)}</label>`).join("")}` : ""}
-    ${role === "support" ? `<div class="muted">Группы саппорта *</div>${r.groups.map((g) => `<label class="row" style="font-size:14px"><input type="checkbox" class="sa_g" value="${g.id}" style="width:22px;height:22px"> ${esc(g.name)}</label>`).join("")}` : ""}
+    ${["teacher", "methodist", "support"].includes(role) ? `<div style="font-size:12px;color:#15803D;background:#F0FDF4;border-radius:8px;padding:6px 8px">${{ teacher: "✓ Свои группы появляются сами, когда админ назначает его учителем группы — в том числе новые. Галочкой можно дать доступ к чужой группе, например на время замены.", methodist: "✓ Сам видит все группы и темы выбранных предметов, в том числе новые.", support: "✓ Сам видит все группы выбранных предметов, в том числе новые — проверяет их ДЗ и пишет уведомления." }[role]}</div>
+      <div class="muted">Дополнительные группы других предметов (не обязательно):</div>
+      <div id="sa_groups" class="col" style="gap:2px">${r.groups.map((g) => `<label class="row sa_gl" data-sub="${g.subject_id || ""}" style="font-size:14px"><input type="checkbox" class="sa_g" value="${g.id}" style="width:22px;height:22px"> ${esc(g.name)} · ${esc((r.subjects.find((x) => x.id === g.subject_id) || {}).name || "")}${g.teacher ? " · " + esc(g.teacher) : ""}</label>`).join("")}</div>` : ""}
     <label class="f">Резюме (PDF) *<input id="sa_cv" type="file" accept="application/pdf,.pdf" style="padding:8px;height:auto"></label>
     <div class="row"><button class="btn" style="flex:1" data-a="a4StaffAdd">Добавить сотрудника</button><button class="btn ghost" data-a="a4AddU">Отмена</button></div></div>`;
 }
@@ -1666,6 +1669,7 @@ function a4GroupView(x) {
 
 // ---------- Статистика учеников (главная) ----------
 function a4Stats() {
+  if (!S.d.stFrom) { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); }
   const a = S.d.stFrom, z = S.d.stTo, D = S.d.AST;
   const mon = (d) => MONTHS[S.lang][Number(d.slice(5, 7)) - 1];
   const last = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -1697,7 +1701,7 @@ function a4Stats() {
   }
   const net = D ? D.ins.length - D.outs.length : 0;
   const box = (id, lbl, n, bg, fg, bd) => `<button style="border:1.5px solid ${k === id ? bd : bg};border-radius:10px;background:${bg};padding:8px;display:flex;flex-direction:column;gap:2px;text-align:left;color:#16181D" data-a="a4StL" data-v="${id}"><span style="font-size:11px;color:${fg}">${lbl} ›</span><b style="font-size:20px;color:${fg}">${n}</b></button>`;
-  return `<div class="card" style="gap:10px">
+  return `<div class="card" style="gap:8px;color:#16181D;max-height:420px;overflow-y:auto">
     <b style="font-size:15px">Статистика учеников</b>
     <button class="btn ghost" style="display:flex;justify-content:space-between" data-a="a4StCal"><span>📅 ${esc(title)}</span><span class="acc">${S.ui.stcal ? "Скрыть" : "Изменить"}</span></button>
     ${cal}
@@ -1738,7 +1742,7 @@ function a4StudentActs(p, D) {
   return btns;
 }
 
-LOADERS.admin = [async () => { await Promise.all([loadA4Home(), loadA4Stats(), api("aCenter").then((c) => { S.d.AC = c; S.center = { phone: c.phone, hours: c.hours }; }).catch(() => {})]); }, async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadA4Groups(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
+LOADERS.admin = [async () => { await Promise.all([loadA4Home(), loadA4Stats(), api("aCenter").then((c) => { S.d.AC = c; S.center = { phone: c.phone, hours: c.hours }; }).catch(() => {}), api("aAnnounce", { mode: S.ui.anMode && S.ui.anMode !== "people" ? S.ui.anMode : "all", dry: true }).then((x) => { S.d.anPrev = x; }).catch(() => {})]); }, async () => { await Promise.all([loadA4Users(), S.d.refs ? null : loadRefs()]); }, () => loadA4Groups(), async () => { S.d.fb = (await api("ownerFeedback")).items; }];
 
 Object.assign(ACT, {
   a4Exp: async () => run(async () => { if (!val("ex_comment").trim()) throw new Error("Напишите, на что потратили"); await api("expenseAdd", { amount: val("ex_amount"), comment: val("ex_comment") }); await loadA4Home(); S.ui.exp = true; render(); }, t("sent")),
@@ -1876,13 +1880,24 @@ function a4StaffDocBtns(p) {
   const isT = p.roles.includes("teacher"), cur = S.ui.sdoc && S.ui.sdoc.id === p.id ? S.ui.sdoc.k : null;
   const b = (k, l, show) => show ? `<button style="flex:1;min-height:36px;border-radius:9px;border:1px solid ${cur === k ? "#2563EB" : "#D5D8DE"};background:${cur === k ? "#EFF4FF" : "#fff"};color:${cur === k ? "#1D4ED8" : "#16181D"};font-size:12px;font-weight:600;padding:2px 4px" data-a="a4Doc" data-v="${p.id}" data-k="${k}">${l}</button>` : "";
   let panel = "";
-  if (cur) {
+  const r = S.d.refs, isS = p.roles.includes("support");
+  const tick = (on, lock) => `<span style="width:20px;height:20px;border-radius:5px;border:2px solid ${lock ? "#A78BFA" : on ? "#7C3AED" : "#C4C8CF"};background:${lock ? "#A78BFA" : on ? "#7C3AED" : "#fff"};color:#fff;font-size:13px;line-height:16px;text-align:center;flex-shrink:0">${on ? "✓" : ""}</span>`;
+  const row = (on, lock, label, note, act, v, extra) => `<button role="checkbox" aria-checked="${on}" ${lock ? "disabled" : ""} style="min-height:40px;border-radius:8px;border:1px solid ${on ? "#C4B5FD" : "#E3E5E9"};background:${lock ? "#F5F3FF" : on ? "#EDE9FE" : "#fff"};display:flex;align-items:center;gap:10px;padding:0 10px;font-size:14px;color:#16181D;text-align:left" data-a="${act}" data-v="${v}" ${extra || ""}>${tick(on, lock)}<span style="flex:1">${esc(label)}</span><span class="muted" style="font-size:11px">${esc(note)}</span></button>`;
+  const subIds = p.subject_ids || [], exG = p.extra_groups || [];
+  const accN = r ? r.groups.filter((g) => subIds.includes(g.subject_id) || exG.includes(g.id)).length : exG.length;
+  if (cur === "sub" && r) panel = `<div style="background:#F5F3FF;border:1px solid #DDD6FE;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:12px;color:#5B21B6">Отметьте предметы, которые ведёт учитель. Он сможет быть учителем групп этих предметов, видит их темы и видео методиста. Нужен хотя бы один предмет.</div>
+      ${r.subjects.map((sb) => row(subIds.includes(sb.id), false, sb.name, r.groups.filter((g) => g.subject_id === sb.id).length + " гр.", "a4SubT", p.id, `data-s="${sb.id}"`)).join("")}</div>`;
+  if (cur === "acc" && r) panel = `<div style="background:#F5F3FF;border:1px solid #DDD6FE;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:12px;color:#5B21B6">Группы своего предмета (${esc((p.subjects || []).join(", ") || "—")}) саппорт видит сам, в том числе новые. Отметьте любые другие группы центра — доступ появится сразу.</div>
+      ${r.groups.map((g) => { const lock = subIds.includes(g.subject_id), on = lock || exG.includes(g.id); return row(on, lock, g.name + " · " + ((r.subjects.find((x) => x.id === g.subject_id) || {}).name || ""), lock ? "по предмету" : on ? "добавлено" : "", "a4AccT", p.id, `data-g="${g.id}"`); }).join("")}</div>`;
+  if (cur && cur !== "sub" && cur !== "acc") {
     const D = S.d.SD && S.d.SD.id === p.id ? S.d.SD.data : null;
     const item = (x) => `<a href="${esc(x.url || "#")}" target="_blank" style="display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #ECEEF1;border-radius:9px;background:#F7F9FC;color:#16181D;text-decoration:none;font-size:13px"><span class="col" style="gap:1px"><b>${esc(x.title)}</b>${x.student ? `<span class="muted">${esc(x.student)}</span>` : ""}</span><span class="muted" style="white-space:nowrap">${esc(fmtD(x.date))} ›</span></a>`;
     panel = !D ? loading() : cur === "cv" ? (D.cv_url ? `<a class="btn ghost small" href="${esc(D.cv_url)}" target="_blank">📄 Открыть резюме (PDF)</a>` : `<div class="muted">Резюме не загружено</div>`)
       : (cur === "tc" ? D.teacher : D.students).length ? `<div class="col" style="gap:4px">${(cur === "tc" ? D.teacher : D.students).map(item).join("")}</div>` : `<div class="muted">${cur === "tc" ? "Учитель ещё не загружал свои сертификаты" : "Учитель ещё не загружал сертификаты учеников"}</div>`;
   }
-  return `<div class="row" style="gap:4px">${b("cv", "📄 Резюме", true)}${b("tc", "🏅 Сертиф. учителя", isT)}${b("sc", "🎓 Сертиф. учеников", isT)}</div>${panel}`;
+  return `<div style="display:grid;grid-template-columns:repeat(${isS ? 3 : isT ? 2 : 2},minmax(0,1fr));gap:4px">${b("cv", "📄 Резюме", true)}${b("tc", isT ? "🏅 Сертиф. учителя" : "🏅 Сертификаты", isT || isS)}${b("acc", "🔑 Доступ к группам · " + accN, isS)}${b("sub", "📚 Предметы · " + subIds.length, isT)}${b("sc", "🎓 Сертиф. учеников", isT)}</div>${panel}`;
 }
 function a4PhoneBar() {
   const C = S.d.AC, c = S.center || {};
@@ -1902,7 +1917,18 @@ Object.assign(ACT, {
     const k = el.dataset.k;
     if (S.ui.sdoc && S.ui.sdoc.id === v && S.ui.sdoc.k === k) { S.ui.sdoc = null; S.keepScroll = true; return render(); }
     S.ui.sdoc = { id: v, k }; S.keepScroll = true; render();
-    if (!(S.d.SD && S.d.SD.id === v)) await run(async () => { S.d.SD = { id: v, data: await api("aStaffDocs", { id: v }) }; S.keepScroll = true; render(); });
+    if (k !== "sub" && k !== "acc" && !(S.d.SD && S.d.SD.id === v)) await run(async () => { S.d.SD = { id: v, data: await api("aStaffDocs", { id: v }) }; S.keepScroll = true; render(); });
+  },
+  a4SubT: async (v, el) => {
+    const P = (S.d.AU && S.d.AU.people || []).find((x) => x.id === v); if (!P) return;
+    const sid = el.dataset.s, cur = P.subject_ids || [], next = cur.includes(sid) ? cur.filter((x) => x !== sid) : [...cur, sid];
+    if (!next.length) return toast("Нужен хотя бы один предмет", true);
+    await run(async () => { await api("aStaffSubjects", { id: v, subject_ids: next }); P.subject_ids = next; P.subjects = S.d.refs.subjects.filter((x) => next.includes(x.id)).map((x) => x.name); S.keepScroll = true; render(); });
+  },
+  a4AccT: async (v, el) => {
+    const P = (S.d.AU && S.d.AU.people || []).find((x) => x.id === v); if (!P) return;
+    const gid = el.dataset.g, cur = P.extra_groups || [], on = !cur.includes(gid);
+    await run(async () => { await api("aStaffGroup", { id: v, group_id: gid, on }); P.extra_groups = on ? [...cur, gid] : cur.filter((x) => x !== gid); S.keepScroll = true; render(); });
   },
   a4Ph: async () => { S.ui.phOpen = !S.ui.phOpen; S.keepScroll = true; render(); if (!S.d.AC) await run(async () => { S.d.AC = await api("aCenter"); S.keepScroll = true; render(); }); },
   a4PhSend: async () => run(async () => {
@@ -1914,6 +1940,69 @@ Object.assign(ACT, {
     drop(S.d.H); drop(S.d.tg); S.keepScroll = true; render();
     try { await api("noteHide", { id: v }); } catch (e) { toast(e.message, true); }
   },
+});
+
+// ---------- v35: шапка админа (телефон-значок, статистика) и объявления ----------
+function a4PhoneIcon() {
+  const C = S.d.AC, wait = C && C.pending, open = S.ui.phOpen;
+  const bg = open ? "#22C55E" : wait ? "#FBBF24" : "#2A2E36", fg = open ? "#fff" : wait ? "#78350F" : "#22C55E";
+  return `<button aria-label="Номер центра — сменить" style="width:44px;height:44px;border:0;border-radius:22px;background:${bg};display:flex;align-items:center;justify-content:center;padding:0" data-a="a4Ph"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="${fg}" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>`;
+}
+function a4HeadExtra() {
+  const C = S.d.AC, c = S.center || {}, ph = C ? C.phone : c.phone;
+  let out = "";
+  if (S.ui.phOpen) out += `<div class="card" style="gap:8px;color:#16181D">
+      <div class="row between" style="align-items:baseline"><b>Номер центра</b><span class="muted">сейчас ${ph ? esc(prettyPhone(ph)) : "не указан"}</span></div>
+      <input id="ph_new" inputmode="tel" placeholder="+998 __ ___ __ __">
+      <div class="muted" style="font-size:12px">Номер сменится, когда согласится любой из владельцев.</div>
+      <div class="row"><button class="btn" style="flex:1" data-a="a4PhSend">Отправить владельцам</button><button class="btn ghost" data-a="a4Ph">Отмена</button></div></div>`;
+  if (C && C.pending) out += `<div style="background:#FFFBEB;color:#92400E;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600">Новый номер ${esc(prettyPhone(C.pending))} ждёт согласия владельца (достаточно одного)</div>`;
+  if (!S.d.AST && !S.d.astLoading) { S.d.astLoading = true; loadA4Stats().then(() => { S.d.astLoading = false; S.keepScroll = true; render(); }).catch(() => { S.d.astLoading = false; }); }
+  return out + a4Stats();
+}
+function a4Announce() {
+  const m = S.ui.anMode || "all", P = S.d.anPrev, sel = S.ui.anSel || {};
+  const nSel = Object.keys(sel).length;
+  const who = m === "people" ? (nSel ? `Выбрано: ${nSel} — получат только они` : "Отметьте одного или нескольких человек")
+    : !P ? "Считаю получателей…" : m === "today" || m === "tomorrow" ? `${m === "today" ? "Сегодня" : "Завтра"}: ${esc(P.info)}. Получат ученики, их родители и учителя — ${P.count} чел.` : `Получат: ${P.count} чел.`;
+  const modes = [["all", "Все"], ["staff", "Весь персонал"], ["clients", "Все клиенты"], ["today", "Сегодняшние группы"], ["tomorrow", "Завтрашние группы"], ["people", "Выбрать людей"]];
+  return `<div class="card" style="gap:8px">
+    <b style="font-size:15px">📣 Объявление</b>
+    <textarea id="an_text" placeholder="Текст объявления: например, «Завтра, 23 декабря, занятия переносятся на 1 час позже»" style="min-height:84px">${esc(S.ui.anText || "")}</textarea>
+    <div class="muted">Кому</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${modes.map(([id, l]) => `<button class="btn small ${m === id ? "" : "ghost"}" data-a="a4AnMode" data-v="${id}">${l}</button>`).join("")}</div>
+    ${m === "people" ? `<div class="col" style="gap:6px;background:#F7F9FC;border-radius:10px;padding:8px">
+        <input id="an_q" placeholder="Поиск: имя или телефон" value="${esc(S.ui.anQ || "")}">
+        ${Object.entries(sel).map(([id, name]) => `<button class="btn small" style="justify-content:space-between;display:flex" data-a="a4AnPick" data-v="${id}" data-n="${esc(name)}"><span>✓ ${esc(name)}</span><span>×</span></button>`).join("")}
+        ${(S.d.anFound || []).filter((x) => !sel[x.id]).map((x) => `<button class="btn ghost small" style="justify-content:space-between;display:flex" data-a="a4AnPick" data-v="${x.id}" data-n="${esc(x.full_name)}"><span>${esc(x.full_name)}</span><span class="muted">${esc(x.roles.map((r) => (ROLE4[r] || r).toLowerCase()).join(", "))}</span></button>`).join("")}
+      </div>` : ""}
+    <div style="background:#EFF6FF;border-radius:9px;padding:8px 10px;font-size:13px;color:#1E40AF">${who}</div>
+    <button class="btn" data-a="a4AnSend">Отправить объявление</button>
+  </div>`;
+}
+Object.assign(ACT, {
+  a4AnMode: async (v) => { S.ui.anText = val("an_text"); S.ui.anMode = v; S.d.anPrev = null; S.keepScroll = true; render(); if (v !== "people") await run(async () => { S.d.anPrev = await api("aAnnounce", { mode: v, dry: true }); S.keepScroll = true; render(); }); },
+  a4AnPick: async (v, el) => { S.ui.anText = val("an_text"); const sel = S.ui.anSel || (S.ui.anSel = {}); if (sel[v]) delete sel[v]; else sel[v] = el.dataset.n; S.keepScroll = true; render(); },
+  a4AnSend: async () => {
+    const text = val("an_text").trim(), m = S.ui.anMode || "all";
+    if (text.length < 3) return toast("Напишите текст объявления", true);
+    const ids = Object.keys(S.ui.anSel || {});
+    if (m === "people" && !ids.length) return toast("Выберите хотя бы одного человека", true);
+    if (!confirm("Отправить объявление?")) return;
+    await run(async () => { const r = await api("aAnnounce", { mode: m, text, person_ids: ids }); S.ui.anText = ""; S.ui.anSel = {}; S.keepScroll = true; render(); toast(`✓ Отправлено: ${r.sent} — в бот и в приложение`); });
+  },
+});
+let anTimer = null;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "an_q") return;
+  S.ui.anQ = e.target.value; clearTimeout(anTimer);
+  anTimer = setTimeout(async () => { S.ui.anText = val("an_text"); try { S.d.anFound = (await api("aPeopleFind", { q: S.ui.anQ })).people; } catch { S.d.anFound = []; } const pos = e.target.selectionStart; S.keepScroll = true; render(); const i = document.getElementById("an_q"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, 350);
+});
+// v35: в форме сотрудника прячем группы уже выбранных предметов
+document.addEventListener("change", (e) => {
+  if (!e.target.classList || !e.target.classList.contains("sa_sub")) return;
+  const on = [...document.querySelectorAll(".sa_sub")].filter((c) => c.checked).map((c) => c.value);
+  document.querySelectorAll(".sa_gl").forEach((l) => { const hide = on.includes(l.dataset.sub); l.style.display = hide ? "none" : ""; if (hide) l.querySelector("input").checked = false; });
 });
 // сохраняем введённое в форме группы при перерисовке
 function a4Keep() { S.ui._gf = {}; for (const id of ["g_name", "g_subject", "g_format", "g_teacher", "g_start", "g_end", "g_max"]) { const e = document.getElementById(id); if (e) S.ui._gf[id] = e.value; } S.ui._gd = [...document.querySelectorAll(".g_day")].filter((c) => c.checked).map((c) => c.value); const p = document.getElementById("g_pen"); S.ui._gp = p ? p.checked : null; S.keepScroll = true; }
@@ -2123,7 +2212,8 @@ async function loadM4Home() { S.d.MH = await api("mHome"); if (!S.d.msub && S.d.
 async function loadM4Topics() { if (!S.d.MH) await loadM4Home(); S.d.MT = S.d.msub ? await api("mTopics", { subject_id: S.d.msub }) : { topics: [] }; }
 
 function m4SubjChips() {
-  const subs = (S.d.MH && S.d.MH.subjects) || [];
+  const subs = ((S.d.MH && S.d.MH.subjects) || []).filter((x) => S.tab === 0 || !x.extra);
+  if (S.tab !== 0 && S.d.msub === "extra" && subs[0]) S.d.msub = subs[0].id;
   if (subs.length < 2) return "";
   return `<div class="row" style="gap:6px;flex-wrap:wrap">${subs.map((x) => `<button class="btn small ${S.d.msub === x.id ? "" : "ghost"}" data-a="m4Sub" data-v="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
 }
