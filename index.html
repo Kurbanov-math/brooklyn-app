@@ -1720,12 +1720,12 @@ function a4GroupView(x) {
 
 // ---------- Статистика учеников (главная) ----------
 function a4Stats() {
-  if (!S.d.stFrom) { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); }
+  if (!S.d.stFrom) { S.d.stFrom = tkToday(); S.d.stTo = tkToday(); }
   const a = S.d.stFrom, z = S.d.stTo, D = S.d.AST;
   const mon = (d) => MONTHS[S.lang][Number(d.slice(5, 7)) - 1];
   const last = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
   const isMonth = a.slice(8) === "01" && a.slice(0, 7) === z.slice(0, 7) && (z === tkToday() || Number(z.slice(8)) === last(+a.slice(0, 4), +a.slice(5, 7)));
-  const title = a === z ? `${Number(a.slice(8))} ${mon(a)} ${a.slice(0, 4)}` : isMonth ? `${mon(a)} ${a.slice(0, 4)}` : `${fmtD(a)} — ${fmtD(z)}`;
+  const title = a === z ? (a === tkToday() ? `Сегодня, ${Number(a.slice(8))} ${S.lang === "ru" ? ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"][Number(a.slice(5, 7)) - 1] : mon(a)}` : `${Number(a.slice(8))} ${mon(a)} ${a.slice(0, 4)}`) : isMonth ? `${mon(a)} ${a.slice(0, 4)}` : `${fmtD(a)} — ${fmtD(z)}`;
   let cal = "";
   if (S.ui.stcal) {
     const ym = S.ui.stm || a.slice(0, 7), [y, m] = ym.split("-").map(Number);
@@ -1740,7 +1740,7 @@ function a4Stats() {
       <div class="row between"><button class="btn ghost small" data-a="a4StM" data-v="-1">‹</button><b>${MONTHS[S.lang][m - 1]} ${y}</b><button class="btn ghost small" data-a="a4StM" data-v="1" ${ym < tkToday().slice(0, 7) ? "" : "disabled"}>›</button></div>
       <div class="muted" style="text-align:center;font-size:11px">${S.ui.stsel ? "Теперь нажмите конец периода" : "Нажмите начало, затем конец периода. Дважды на одну дату — один день"}</div>
       <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
-      <button class="btn ghost small" data-a="a4StNow">Текущий месяц</button></div>`;
+      <div class="row" style="gap:6px"><button class="btn ghost small" style="flex:1" data-a="a4StToday">Сегодня</button><button class="btn ghost small" style="flex:1" data-a="a4StNow">Текущий месяц</button></div></div>`;
   }
   const k = S.ui.stl;
   let list = "";
@@ -1753,14 +1753,14 @@ function a4Stats() {
   const net = D ? D.ins.length - D.outs.length : 0;
   const box = (id, lbl, n, bg, fg, bd) => `<button style="border:1.5px solid ${k === id ? bd : bg};border-radius:10px;background:${bg};padding:8px;display:flex;flex-direction:column;gap:2px;text-align:left;color:#16181D" data-a="a4StL" data-v="${id}"><span style="font-size:11px;color:${fg}">${lbl} ›</span><b style="font-size:20px;color:${fg}">${n}</b></button>`;
   return `<div class="card" style="gap:8px;color:#16181D;max-height:420px;overflow-y:auto">
-    <b style="font-size:15px">Статистика учеников</b>
-    <button class="btn ghost" style="display:flex;justify-content:space-between" data-a="a4StCal"><span>📅 ${esc(title)}</span><span class="acc">${S.ui.stcal ? "Скрыть" : "Изменить"}</span></button>
+    <div class="row between" style="align-items:center;gap:8px"><b style="font-size:15px">Статистика учеников</b>
+      <button data-a="a4StCal" style="height:32px;padding:0 12px;border-radius:16px;border:1.5px solid ${S.ui.stcal ? "#2563EB" : "#BFDBFE"};background:${S.ui.stcal ? "#2563EB" : "#EFF6FF"};color:${S.ui.stcal ? "#fff" : "#1E40AF"};font-size:13px;font-weight:600;white-space:nowrap">📅 ${esc(title)} ${S.ui.stcal ? "▴" : "▾"}</button></div>
     ${cal}
     ${!D ? loading() : `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${box("in", "Пришли", D.ins.length, "#F0FDF4", "#166534", "#15803D")}${box("out", "Ушли", D.outs.length, "#FEF2F2", "#991B1B", "#DC2626")}${box("all", "Итог", (net >= 0 ? "+" : "−") + Math.abs(net), "#F7F9FC", net >= 0 ? "#15803D" : "#B91C1C", "#16181D")}</div>${list}`}
   </div>`;
 }
 async function loadA4Stats() {
-  if (!S.d.stFrom) { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); }
+  if (!S.d.stFrom) { S.d.stFrom = tkToday(); S.d.stTo = tkToday(); }
   S.d.AST = await api("aStats", { from: S.d.stFrom, to: S.d.stTo });
 }
 async function loadA4Groups() { await loadRefs(); S.d.GL = (await api("aGroupLast")).last; }
@@ -1892,6 +1892,7 @@ Object.assign(ACT, {
     S.d.stFrom = a; S.d.stTo = z; S.ui.stsel = null; S.ui.stcal = false; S.d.AST = null; S.keepScroll = true; render();
     await run(async () => { await loadA4Stats(); S.keepScroll = true; render(); });
   },
+  a4StToday: async () => { S.d.stFrom = tkToday(); S.d.stTo = tkToday(); S.ui.stcal = false; S.ui.stsel = null; S.d.AST = null; S.keepScroll = true; render(); await run(async () => { await loadA4Stats(); S.keepScroll = true; render(); }); },
   a4StNow: async () => { S.d.stFrom = tkToday().slice(0, 8) + "01"; S.d.stTo = tkToday(); S.ui.stcal = false; S.ui.stsel = null; S.d.AST = null; S.keepScroll = true; render(); await run(async () => { await loadA4Stats(); S.keepScroll = true; render(); }); },
   a4StL: async (v) => { S.ui.stl = S.ui.stl === v ? null : v; S.keepScroll = true; render(); },
   a4SAct: async (v) => { S.ui.sact = S.ui.sact === v ? null : v || null; S.ui.trTo = null; S.keepScroll = true; render(); if (S.ui.sact === "tr" && !S.d.refs) await run(async () => { await loadRefs(); S.keepScroll = true; render(); }); },
@@ -2014,14 +2015,20 @@ function a4HeadExtra() {
 function a4Announce() {
   const m = S.ui.anMode || "all", P = S.d.anPrev, sel = S.ui.anSel || {};
   const nSel = Object.keys(sel).length;
-  const who = m === "people" ? (nSel ? `Выбрано: ${nSel} — получат только они` : "Отметьте одного или нескольких человек")
+  const gsel = S.ui.anG || [];
+  const who = m === "groups" && !gsel.length ? "Отметьте одну или несколько групп" : m === "groups" ? (!P ? "Считаю получателей…" : `${esc(P.info)}. Получат ученики, их родители и учитель — ${P.count} чел.`) : m === "people" ? (nSel ? `Выбрано: ${nSel} — получат только они` : "Отметьте одного или нескольких человек")
     : !P ? "Считаю получателей…" : m === "today" || m === "tomorrow" ? `${m === "today" ? "Сегодня" : "Завтра"}: ${esc(P.info)}. Получат ученики, их родители и учителя — ${P.count} чел.` : `Получат: ${P.count} чел.`;
-  const modes = [["all", "Все"], ["staff", "Весь персонал"], ["clients", "Все клиенты"], ["today", "Сегодняшние группы"], ["tomorrow", "Завтрашние группы"], ["people", "Выбрать людей"]];
+  const modes = [["all", "Все"], ["staff", "Весь персонал"], ["clients", "Все клиенты"], ["today", "Сегодняшние группы"], ["tomorrow", "Завтрашние группы"], ["groups", "Выбрать группы"], ["people", "Выбрать людей"]];
   return `<div class="card" style="gap:8px">
     <b style="font-size:15px">📣 Объявление</b>
     <textarea id="an_text" placeholder="Текст объявления: например, «Завтра, 23 декабря, занятия переносятся на 1 час позже»" style="min-height:84px">${esc(S.ui.anText || "")}</textarea>
-    <div class="muted">Кому</div>
-    <div class="row" style="flex-wrap:wrap;gap:6px">${modes.map(([id, l]) => `<button class="btn small ${m === id ? "" : "ghost"}" data-a="a4AnMode" data-v="${id}">${l}</button>`).join("")}</div>
+    <div class="col" style="gap:4px">
+      <button data-a="a4AnDrop" style="height:42px;border:1.5px solid ${S.ui.anDrop ? "#2563EB" : "#D5D8DE"};border-radius:10px;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-size:15px;color:#16181D"><span><span class="muted">Кому:</span> <b>${esc((modes.find((x) => x[0] === m) || modes[0])[1])}</b></span><span style="color:#2563EB">${S.ui.anDrop ? "▴" : "▾"}</span></button>
+      ${S.ui.anDrop ? `<div style="border:1px solid #D5D8DE;border-radius:10px;background:#fff;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.08)">${modes.map(([id, l]) => `<button data-a="a4AnMode" data-v="${id}" style="width:100%;min-height:42px;border:0;border-bottom:1px solid #F1F2F4;background:${m === id ? "#EFF6FF" : "#fff"};color:${m === id ? "#1E40AF" : "#16181D"};font-weight:${m === id ? 700 : 500};font-size:14px;text-align:left;padding:0 12px;display:flex;justify-content:space-between;align-items:center"><span>${l}</span><span>${m === id ? "✓" : ""}</span></button>`).join("")}</div>` : ""}
+    </div>
+    ${m === "groups" ? `<div class="col" style="gap:4px;background:#F7F9FC;border-radius:10px;padding:8px;max-height:280px;overflow:auto">
+        ${((S.d.refs && S.d.refs.groups) || []).map((g) => `<label class="row" style="gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="an_g" value="${g.id}" style="width:20px;height:20px;flex:none" ${gsel.includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("") || `<span class="muted">Групп нет</span>`}
+      </div>` : ""}
     ${m === "people" ? `<div class="col" style="gap:6px;background:#F7F9FC;border-radius:10px;padding:8px">
         <input id="an_q" placeholder="Поиск: имя или телефон" value="${esc(S.ui.anQ || "")}">
         ${Object.entries(sel).map(([id, name]) => `<button class="btn small" style="justify-content:space-between;display:flex" data-a="a4AnPick" data-v="${id}" data-n="${esc(name)}"><span>✓ ${esc(name)}</span><span>×</span></button>`).join("")}
@@ -2032,15 +2039,17 @@ function a4Announce() {
   </div>`;
 }
 Object.assign(ACT, {
-  a4AnMode: async (v) => { S.ui.anText = val("an_text"); S.ui.anMode = v; S.d.anPrev = null; S.keepScroll = true; render(); if (v !== "people") await run(async () => { S.d.anPrev = await api("aAnnounce", { mode: v, dry: true }); S.keepScroll = true; render(); }); },
+  a4AnDrop: async () => { S.ui.anText = val("an_text"); S.ui.anDrop = !S.ui.anDrop; S.keepScroll = true; render(); },
+  a4AnMode: async (v) => { S.ui.anText = val("an_text"); S.ui.anDrop = false; S.ui.anMode = v; S.d.anPrev = null; S.keepScroll = true; render(); if (v !== "people" && v !== "groups") await run(async () => { S.d.anPrev = await api("aAnnounce", { mode: v, dry: true }); S.keepScroll = true; render(); }); },
   a4AnPick: async (v, el) => { S.ui.anText = val("an_text"); const sel = S.ui.anSel || (S.ui.anSel = {}); if (sel[v]) delete sel[v]; else sel[v] = el.dataset.n; S.keepScroll = true; render(); },
   a4AnSend: async () => {
     const text = val("an_text").trim(), m = S.ui.anMode || "all";
     if (text.length < 3) return toast("Напишите текст объявления", true);
     const ids = Object.keys(S.ui.anSel || {});
     if (m === "people" && !ids.length) return toast("Выберите хотя бы одного человека", true);
+    if (m === "groups" && !(S.ui.anG || []).length) return toast("Выберите хотя бы одну группу", true);
     if (!confirm("Отправить объявление?")) return;
-    await run(async () => { const r = await api("aAnnounce", { mode: m, text, person_ids: ids }); S.ui.anText = ""; S.ui.anSel = {}; S.keepScroll = true; render(); toast(`✓ Отправлено: ${r.sent} — в бот и в приложение`); });
+    await run(async () => { const r = await api("aAnnounce", { mode: m, text, person_ids: ids, group_ids: S.ui.anG || [] }); S.ui.anText = ""; S.ui.anSel = {}; S.ui.anG = []; S.d.anPrev = null; S.keepScroll = true; render(); toast(`✓ Отправлено: ${r.sent} — в бот и в приложение`); });
   },
 });
 let anTimer = null;
@@ -2536,7 +2545,7 @@ function fiCash() {
   const mon = (d) => MONTHS[S.lang][Number(d.slice(5, 7)) - 1];
   const dShort = (d) => `${Number(d.slice(8))} ${mon(d).slice(0, 3).toLowerCase()}`;
   const last = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const title = a === z ? `${Number(a.slice(8))} ${mon(a)} ${a.slice(0, 4)}` : (a.slice(0, 7) === z.slice(0, 7) && a.slice(8) === "01" && Number(z.slice(8)) >= last(+a.slice(0, 4), +a.slice(5, 7)) - 0 && z === a.slice(0, 8) + String(last(+a.slice(0, 4), +a.slice(5, 7))).padStart(2, "0")) || (a.slice(0, 7) === tkToday().slice(0, 7) && a.slice(8) === "01" && z === tkToday()) ? `${mon(a)} ${a.slice(0, 4)}` : `${dShort(a)} — ${dShort(z)}`;
+  const title = a === z ? (a === tkToday() ? `Сегодня, ${Number(a.slice(8))} ${S.lang === "ru" ? ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"][Number(a.slice(5, 7)) - 1] : mon(a)}` : `${Number(a.slice(8))} ${mon(a)} ${a.slice(0, 4)}`) : (a.slice(0, 7) === z.slice(0, 7) && a.slice(8) === "01" && Number(z.slice(8)) >= last(+a.slice(0, 4), +a.slice(5, 7)) - 0 && z === a.slice(0, 8) + String(last(+a.slice(0, 4), +a.slice(5, 7))).padStart(2, "0")) || (a.slice(0, 7) === tkToday().slice(0, 7) && a.slice(8) === "01" && z === tkToday()) ? `${mon(a)} ${a.slice(0, 4)}` : `${dShort(a)} — ${dShort(z)}`;
   let cal = "";
   if (S.ui.fcal) {
     const ym = S.ui.fcm || a.slice(0, 7), [y, m] = ym.split("-").map(Number);
@@ -2850,6 +2859,10 @@ Object.assign(ACT, {
   rMail: async () => run(async () => { await api("rootSetEmail", { email: val("r_mail") }); await rootRefresh(); }, "Почта сохранена"),
 });
 document.addEventListener("change", (e) => {
+  if (e.target.classList && e.target.classList.contains("an_g")) {
+    S.ui.anText = val("an_text"); S.ui.anG = [...document.querySelectorAll(".an_g:checked")].map((x) => x.value); S.d.anPrev = null; S.keepScroll = true; render();
+    if (S.ui.anG.length) run(async () => { S.d.anPrev = await api("aAnnounce", { mode: "groups", dry: true, group_ids: S.ui.anG }); S.keepScroll = true; render(); });
+  }
   if (e.target.id === "r_who") { S.d.rWho = e.target.value; S.d.rFocus = null; run(rootRefresh); }
   if (e.target.classList && e.target.classList.contains("r_sel")) { S.ui.rsel = [...document.querySelectorAll(".r_sel:checked")].map((x) => x.value); S.ui.rprev = null; }
 });
