@@ -24,6 +24,8 @@ button{cursor:pointer}
 .lang.on{background:#fff;color:#16181D}
 .chip{height:30px;padding:0 12px;border-radius:15px;border:1px solid #3D434E;background:transparent;color:#fff;font-size:12px;font-weight:600}
 .chip.on{background:#fff;color:#16181D}
+.main .chip{border-color:#D5D8DE;color:#374151;background:#fff}
+.main .chip.on{background:#16181D;color:#fff;border-color:#16181D}
 .main{flex:1;overflow-y:auto;padding:12px 16px 20px;display:flex;flex-direction:column;gap:10px}
 .main>*{flex-shrink:0}
 .nav{display:flex;border-top:1px solid #E3E5E9;background:#fff;padding-bottom:env(safe-area-inset-bottom)}
@@ -166,8 +168,14 @@ const val = (id) => (document.getElementById(id) || {}).value ?? "";
 const tkToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 
 async function api(action, body = {}) {
-  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-init-data": tg ? tg.initData : "" }, body: JSON.stringify({ action, ...body }) });
+  const h = { "content-type": "application/json", "x-init-data": tg ? tg.initData : "", "x-platform": (tg && tg.platform) || "web" };
+  if (S.rootTok) h["x-root"] = S.rootTok;
+  if (S.viewAs) h["x-view-as"] = S.viewAs.id;
+  const r = await fetch(API, { method: "POST", headers: h, body: JSON.stringify({ action, ...body }) });
   const j = await r.json().catch(() => ({ error: "network" }));
+  if (j.error === "kicked") { S.fatal = "Вы вышли из приложения. Закройте его и откройте снова."; render(); }
+  if (j.error === "maintenance") { S.fatal = "🛠 " + (j.text || "Идут технические работы"); render(); }
+  if (j.error === "root_session") { S.rootTok = null; try { sessionStorage.removeItem("rtok"); } catch (e) {} if (S.viewAs) { S.viewAs = null; if (S.rootSaved) { S.me = S.rootSaved.me; S.roles = S.rootSaved.roles; } } S.view = S.roles.includes("root") ? "root" : S.view; S.d.RST = null; setTimeout(() => openTab(0), 0); throw Object.assign(new Error("Сессия Root закрыта — войдите снова"), { code: j.error }); }
   if (!r.ok || j.error) throw Object.assign(new Error(j.error || "error"), { code: j.error });
   return j;
 }
@@ -214,6 +222,7 @@ window.confirm = (m) => _confirm(trText(String(m), S.lang));
 // ---------- Вкладки по ролям ----------
 function views() {
   const v = [];
+  if (S.roles.includes("root") && !S.viewAs) v.push("root");
   if (S.roles.includes("owner")) v.push("owner", "finance", "admin");
   else { if (S.roles.includes("finance")) v.push("finance"); if (S.roles.includes("admin")) v.push("admin"); }
   for (const r of ["teacher", "methodist", "support", "parent", "student"]) if (S.roles.includes(r)) v.push(r);
@@ -270,17 +279,18 @@ function render() {
   const app = document.getElementById("app");
   if (S.fatal) { app.innerHTML = `<div class="center"><div class="name">Brooklyn Academy</div><div class="muted">${esc(S.fatal)}</div></div>`; trDom(app); return; }
   const vs = views();
-  const navs = { owner: O4NAV[S.lang] || O4NAV.ru, finance: FI4NAV[S.lang] || FI4NAV.ru, admin: A4NAV[S.lang] || A4NAV.ru, teacher: t("navTeacher"), student: sp("navStudent"), methodist: M4NAV[S.lang] || M4NAV.ru, support: SU4NAV[S.lang] || SU4NAV.ru, parent: sp("navParent") };
+  const navs = { owner: O4NAV[S.lang] || O4NAV.ru, finance: FI4NAV[S.lang] || FI4NAV.ru, admin: A4NAV[S.lang] || A4NAV.ru, root: R4NAV, teacher: t("navTeacher"), student: sp("navStudent"), methodist: M4NAV[S.lang] || M4NAV.ru, support: SU4NAV[S.lang] || SU4NAV.ru, parent: sp("navParent") };
   const oldMain = document.querySelector(".main"); const scroll = oldMain ? oldMain.scrollTop : 0;
   const gated = S.view === "parent" && S.d.me4 && (S.d.me4.needOnboard || S.d.me4.absences.length);
-  const nav = gated ? [] : (navs[S.view] || []);
+  const nav = gated || (S.view === "root" && !S.rootTok) ? [] : (navs[S.view] || []);
   app.innerHTML = `
     <div class="head">
       <div class="row between">
-        <div class="col" style="gap:2px"><div class="sub">${esc(t(S.view))}</div><div class="name">${esc(S.me.first_name)}</div></div>
+        <div class="col" style="gap:2px"><div class="sub">${esc(S.view === "root" ? "Root" : t(S.view))}</div><div class="name">${esc(S.me.first_name)}</div></div>
         <div>${S.view === "admin" ? a4PhoneIcon() : ""}</div>
       </div>
-      ${vs.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap">${vs.map((v) => `<button class="chip ${S.view === v ? "on" : ""}" data-a="view" data-v="${v}">${esc(t(v))}</button>`).join("")}</div>` : ""}
+      ${viewAsBanner()}
+      ${vs.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap">${vs.map((v) => `<button class="chip ${S.view === v ? "on" : ""}" data-a="view" data-v="${v}" ${v === "root" ? 'style="border-color:#991B1B;color:#991B1B"' : ""}>${esc(v === "root" ? "Root" : t(v))}</button>`).join("")}</div>` : ""}
       ${S.view === "admin" ? a4HeadExtra() : ""}
     </div>
     <div class="main">${body()}</div>
@@ -290,6 +300,7 @@ function render() {
 }
 
 function body() {
+  if (S.view === "root") return rootBody();
   if (S.view === "owner") return [o4Home, o4Fin, o4Sal, o4Block, ownerFb, o4Log][S.tab]();
   if (S.view === "teacher") return [teacherGroups, teacherLink, teacherFin, teacherCerts][S.tab]();
   if (S.view === "admin") return [a4Home, a4Users, a4Groups, ownerFb][S.tab]();
@@ -1191,7 +1202,7 @@ function notesTop(list) {
   document.addEventListener("touchstart", (e) => { el = e.target.closest(".note-sw"); if (!el || el.dataset.pin) { el = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   document.addEventListener("touchmove", (e) => { if (!el) return; const dx = e.touches[0].clientX - sx; if (Math.abs(dx) > Math.abs(e.touches[0].clientY - sy)) { el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(1 - Math.min(Math.abs(dx) / 250, 0.7)); } }, { passive: true });
   document.addEventListener("touchend", (e) => { if (!el) return; const dx = e.changedTouches[0].clientX - sx, it = el; el = null; it.style.transition = "transform .2s,opacity .2s";
-    if (Math.abs(dx) > 90) { it.style.transform = `translateX(${dx > 0 ? 400 : -400}px)`; it.style.opacity = "0"; setTimeout(() => ACT.noteHide(it.dataset.id), 180); } else { it.style.transform = ""; it.style.opacity = ""; } });
+    if (Math.abs(dx) > 90) { it.style.transform = `translateX(${dx > 0 ? 400 : -400}px)`; it.style.opacity = "0"; setTimeout(() => ACT[it.dataset.hide || "noteHide"](it.dataset.id), 180); } else { it.style.transform = ""; it.style.opacity = ""; } });
 })();
 function childChips() {
   const kids = (S.d.me4 && S.d.me4.children) || [];
@@ -2641,18 +2652,224 @@ function o4Cards() {
       : `<button class="btn dash" data-a="ui" data-v="ocard">+ Добавить реквизиты</button>`}`;
 }
 
+
+// ---------- v37: ROOT ----------
+const ROLE_CLR = { root: ["#FEE2E2", "#991B1B", "Root"], owner: ["#FEF3C7", "#92400E", "Владелец"], admin: ["#DBEAFE", "#1E40AF", "Админ"], finance: ["#DCFCE7", "#166534", "Финансист"],
+  teacher: ["#EDE9FE", "#5B21B6", "Учитель"], methodist: ["#CFFAFE", "#155E75", "Методист"], support: ["#FCE7F3", "#9D174D", "Саппорт"], student: ["#E2E8F0", "#334155", "Ученик"], parent: ["#FFEDD5", "#9A3412", "Родитель"] };
+const rolePill = (r) => { const c = ROLE_CLR[r] || ["#F3F4F6", "#374151", r || "—"]; return `<span class="pill" style="background:${c[0]};color:${c[1]}">${esc(c[2])}</span>`; };
+const roleCard = (r) => { const c = ROLE_CLR[r]; return c ? `background:${c[0]}33;border-left:4px solid ${c[1]}` : ""; };
+const R4NAV = ["Главная", "Журнал", "Откат", "Люди", "Система"];
+const rTime = (iso) => { if (!iso) return "—"; const d = new Date(Date.parse(iso) + 5 * 3600e3).toISOString(); return d.slice(8, 10) + "." + d.slice(5, 7) + " " + d.slice(11, 16); };
+const tkNowLocal = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 16);
+LOADERS.root = [
+  async () => { if (await rootGate()) S.d.RH = await api("rootHome"); },
+  async () => { if (await rootGate()) S.d.RL = await api("rootLog", { who: S.d.rWho || "", kind: S.d.rKind || "all", focus: S.d.rFocus || null }); },
+  async () => { if (await rootGate()) { if (!S.d.RL || !S.d.RL.who) S.d.RL = await api("rootLog", {}); const pp = await api("rootPeople", { q: "" }); S.d.RB = pp.lastBatch; } },
+  async () => { if (await rootGate()) { const r = await api("rootPeople", { q: S.d.rq || "" }); S.d.RP = r.people; S.d.RB = r.lastBatch; } },
+  async () => { if (await rootGate()) S.d.RS = await api("rootSys"); },
+];
+async function rootGate() {
+  if (S.rootTok) return true;
+  S.d.RST = await api("rootStatus");
+  if (S.d.RST.session) return true;
+  return false;
+}
+function rootBody() {
+  if (!S.rootTok) return rootLock();
+  return [rootHome, rootLog, rootRollback, rootPeople, rootSys][S.tab]() + rootCodeBox();
+}
+function rootLock() {
+  const st = S.d.RST; if (!st) return loading();
+  if (st.lockedUntil) return `<div class="card red-card"><b>🔒 Вход в Root заблокирован</b><div class="muted">После 5 неверных попыток вход закрыт до ${esc(rTime(st.lockedUntil))}.</div></div>`;
+  if (!st.hasPass) return `<div class="card"><b>Придумайте пароль Root</b>
+      <div class="muted">Пароль нужен для каждого входа в Root. Минимум 8 символов. Никому его не сообщайте — и мне тоже.</div>
+      <button class="btn ghost" data-a="rCode" data-v="pass">1. Получить код в бот</button>
+      <input id="r_code" placeholder="2. Код из бота (6 цифр)" inputmode="numeric" maxlength="6">
+      <input id="r_p1" type="password" placeholder="3. Новый пароль" autocomplete="new-password">
+      <input id="r_p2" type="password" placeholder="Повторите пароль" autocomplete="new-password">
+      <button class="btn" data-a="rSetPass">Сохранить пароль</button></div>`;
+  const way = S.ui.rway || "tg";
+  const ph = { tg: "Ваш юзернейм в Telegram, например @saidkamil", mail: "Ваша почта", phone: "Ваш номер телефона" }[way];
+  return `<div class="card"><b>🔐 Вход в Root</b><div class="muted">Выберите, как подтвердить личность, и введите пароль.</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${[["tg", "Юзернейм ТГ"], ["mail", "Почта"], ["phone", "Телефон"]].map(([k, l]) => `<button class="chip ${way === k ? "on" : ""}" data-a="rWay" data-v="${k}">${l}</button>`).join("")}</div>
+    ${way === "mail" && !st.email ? `<div class="muted" style="color:#B45309">Почта ещё не указана — войдите по юзернейму или телефону и добавьте её в «Системе».</div>` : ""}
+    <input id="r_id" placeholder="${esc(ph)}" ${way === "phone" ? 'inputmode="tel"' : ""}>
+    <input id="r_pw" type="password" placeholder="Пароль" autocomplete="current-password">
+    <button class="btn" data-a="rLogin">Войти</button>
+    <div class="muted" style="font-size:12px">Сессия закрывается сама через 15 минут без действий.</div></div>`;
+}
+function rootCodeBox() {
+  const c = S.ui.rcode; if (!c) return "";
+  return `<div class="card yellow-card" id="rcodebox"><b>Подтвердите кодом</b><div class="muted" style="color:#92400E">${esc(c.label)}</div>
+    <button class="btn ghost small" data-a="rCode" data-v="action">Отправить код в бот</button>
+    <input id="r_code2" placeholder="Код из бота (6 цифр)" inputmode="numeric" maxlength="6">
+    <div class="row"><button class="btn red" style="flex:1" data-a="rCodeOk">Подтвердить</button><button class="btn ghost" data-a="rCodeCancel">Отмена</button></div></div>`;
+}
+function rootHome() {
+  const H = S.d.RH; if (!H) return loading();
+  const tile = (n, l, a) => `<div class="card" style="flex:1;gap:2px;align-items:center;padding:10px 6px" ${a ? `data-a="${a}"` : ""}><b style="font-size:18px">${n}</b><span class="muted" style="font-size:11px;text-align:center">${l}</span></div>`;
+  return `<div class="row" style="gap:8px">${tile(H.online, "онлайн (10 мин)")}${tile(H.lastBackup ? rTime(H.lastBackup) : "нет", "последняя копия", "rGoSys")}${tile(H.trash, "в корзине", "rGoSys")}</div>
+    <div class="row between" style="padding:4px 2px 0"><b style="font-size:15px">Уведомления</b>${H.alerts.length ? `<span class="muted">${H.alerts.length}</span>` : ""}</div>
+    ${H.alerts.length ? `<div class="col" style="gap:6px">${H.alerts.map((a) => `<div class="card note-sw" data-hide="rAlertHide" data-id="${a.id}" data-a="rAlertOpen" data-v="${a.id}" style="gap:4px;touch-action:pan-y;transition:transform .2s,opacity .2s;${a.actor ? roleCard(a.actor.role) : ""}">
+        <div class="row between" style="gap:6px"><b style="font-size:14px">${esc(a.title)}</b><span class="muted" style="font-size:11px;white-space:nowrap">${esc(rTime(a.at))}</span></div>
+        <div style="font-size:13px">${esc(a.text || "")}</div>
+        ${a.actor ? `<div class="row" style="gap:6px;align-items:center">${rolePill(a.actor.role)}<span class="muted">${esc(a.actor.name)}</span></div>` : ""}</div>`).join("")}
+      <div class="muted" style="font-size:11px;text-align:center">Смахните, чтобы убрать · нажмите, чтобы открыть действие в журнале</div></div>`
+    : `<div class="card"><span class="muted">Новых уведомлений нет</span></div>`}`;
+}
+function rootLog() {
+  const L = S.d.RL; if (!L) return loading();
+  const kinds = [["all", "Все"], ["del", "Удаления"], ["money", "Деньги"], ["edit", "Изменения"]];
+  return `<select id="r_who" data-a="noop">${[`<option value="">Все пользователи</option>`, ...L.who.map((p) => `<option value="${p.id}" ${S.d.rWho === p.id ? "selected" : ""}>${esc(p.name)} · ${esc((ROLE_CLR[p.role] || [, , p.role])[2])}</option>`)].join("")}</select>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${kinds.map(([k, l]) => `<button class="chip ${(S.d.rKind || "all") === k ? "on" : ""}" data-a="rKind" data-v="${k}">${l}</button>`).join("")}</div>
+    ${S.d.rFocus ? `<button class="btn ghost small" data-a="rFocusOff">× Показать весь журнал</button>` : ""}
+    ${L.items.length ? L.items.map((it) => `<div class="card" id="rl_${it.id}" style="gap:4px;${it.actor ? roleCard(it.actor.role) : ""}${String(S.d.rFocus) === String(it.id) ? ";outline:2px solid #DC2626" : ""}">
+      <div class="row between" style="gap:6px"><span style="font-size:14px;${it.undone ? "text-decoration:line-through;color:#9CA3AF" : ""}">${esc(it.text)}</span><span class="muted" style="font-size:11px;white-space:nowrap">${esc(rTime(it.at))}</span></div>
+      <div class="row between" style="gap:6px;align-items:center"><span class="row" style="gap:6px;align-items:center">${it.actor ? rolePill(it.actor.role) + `<span class="muted">${esc(it.actor.name)}</span>` : `<span class="muted">система</span>`}</span>
+        ${it.undone ? `<span class="muted">отменено</span>` : it.canUndo ? `<button class="btn ghost small" data-a="rUndo" data-v="${it.id}" data-code="${it.needCode ? 1 : ""}">↩ Отменить</button>` : ""}</div></div>`).join("")
+    : `<div class="card"><span class="muted">Записей нет</span></div>`}`;
+}
+function rootRollback() {
+  const L = S.d.RL; if (!L) return loading();
+  const scope = S.ui.rscope || "all", sel = S.ui.rsel || [], P = S.ui.rprev;
+  return `${S.d.RB ? `<div class="card yellow-card"><b>Последний откат</b><div class="muted" style="color:#92400E">${esc(rTime(S.d.RB.at))} · вернули базу к ${esc(rTime(S.d.RB.to))} · изменений: ${S.d.RB.n}</div>
+      <button class="btn ghost small" data-a="rUndoBatch">↩ Отменить этот откат</button></div>` : ""}
+    <div class="card"><b>Откатить к дате и времени</b><div class="muted">Все изменения после этого момента будут отменены. Перед откатом бот сделает резервную копию.</div>
+      <input id="r_at" type="datetime-local" value="${esc(S.ui.rat || "")}" max="${tkNowLocal()}">
+      <div class="row" style="gap:6px"><button class="chip ${scope === "all" ? "on" : ""}" data-a="rScope" data-v="all">Вся база</button><button class="chip ${scope === "users" ? "on" : ""}" data-a="rScope" data-v="users">Только выбранные люди</button></div>
+      ${scope === "users" ? `<div class="col" style="gap:4px;max-height:260px;overflow:auto">${L.who.map((p) => `<label class="row" style="gap:8px;align-items:center;padding:4px 6px;border-radius:8px;${roleCard(p.role)}"><input type="checkbox" class="r_sel" style="width:20px;height:20px;flex:none" value="${p.id}" ${sel.includes(p.id) ? "checked" : ""}><span style="flex:1">${esc(p.name)}</span>${rolePill(p.role)}</label>`).join("")}</div>
+        <div class="muted">Выбрано: ${sel.length}</div>` : ""}
+      <button class="btn ghost" data-a="rPreview">Посмотреть, что изменится</button>
+      ${P ? `<div class="col" style="gap:4px">${P.total ? P.parts.map(([l, n]) => `<div class="row between"><span>${esc(l)}</span><b>${n}</b></div>`).join("") + `<div class="row between"><b>Всего изменений</b><b>${P.total}</b></div>` : `<span class="muted">После этого момента изменений нет</span>`}</div>
+        ${P.total ? `<button class="btn red" data-a="rRollback">Откатить (нужен код)</button>` : ""}` : ""}</div>`;
+}
+function rootPeople() {
+  const P = S.d.RP; if (!P) return loading();
+  return `<input id="r_q" placeholder="Поиск по имени или номеру" value="${esc(S.d.rq || "")}">
+    ${P.map((p) => { const open = S.ui.rp === p.id, fr = p.status === "frozen", del = p.status === "deleted", isRoot = p.roles.includes("root");
+      return `<div class="card" style="gap:6px;${roleCard(p.roles[0])}${del ? ";opacity:.55" : ""}" ${isRoot ? "" : `data-a="rOpenP" data-v="${p.id}"`}>
+        <div class="row between" style="gap:6px"><span class="col" style="gap:2px"><b>${esc(p.name)}</b><span class="muted">${esc(prettyPhone(p.phone))}${p.last_seen ? " · был(а) " + esc(rTime(p.last_seen)) : ""}</span></span>
+          <span class="col" style="gap:3px;align-items:flex-end">${p.roles.map(rolePill).join("")}${fr ? `<span class="pill" style="background:#DBEAFE;color:#1E40AF">заморожен</span>` : del ? `<span class="pill">удалён</span>` : ""}</span></div>
+        ${open && !del ? `<div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn ghost small" data-a="rViewAs" data-v="${p.id}">👁 Смотреть как</button>
+          <button class="btn ghost small" data-a="rPOp" data-v="${p.id}" data-op="kick">⏏ Выкинуть</button>
+          <button class="btn blue small" data-a="rPOp" data-v="${p.id}" data-op="${fr ? "unfreeze" : "freeze"}">${fr ? "Разморозить" : "Заморозить"}</button>
+          <button class="btn red small" data-a="rPOp" data-v="${p.id}" data-op="delete" data-owner="${p.roles.includes("owner") ? 1 : ""}">Удалить</button></div>` : ""}</div>`; }).join("")}
+    <button class="btn dash" data-a="rKickAll">⏏ Выкинуть из приложения всех</button>`;
+}
+function rootSys() {
+  const s = S.d.RS; if (!s) return loading();
+  const AL = [["del", "Удаления и блокировки"], ["money", "Деньги"], ["cards", "Реквизиты"], ["mass", "Массовые действия и автоблок"], ["login", "Входы и новые устройства"]];
+  return `<div class="card"><div class="row between"><b>Режим обслуживания</b><button class="chip ${s.maintenance.on ? "on" : ""}" data-a="rMaint">${s.maintenance.on ? "Включён" : "Выключен"}</button></div>
+      <div class="muted">Когда включён, никто кроме вас не сможет пользоваться приложением.</div>
+      <input id="r_mt" placeholder="Текст для пользователей" value="${esc(s.maintenance.text || "")}"></div>
+    <div class="card"><b>Резервные копии</b><div class="muted">${s.backupGroup ? "Каждую ночь в 03:00 копия базы уходит в группу «Бэкапы»." : "Группа «Бэкапы» не подключена — копии придут вам в личку от бота."}</div>
+      ${s.backups.map((b) => `<div class="row between"><span>${esc(rTime(b.at))} · ${esc(b.reason)}</span><span class="muted">${(b.size / 1048576).toFixed(1)} МБ</span></div>`).join("") || `<span class="muted">Копий ещё не было</span>`}
+      <div class="row" style="gap:6px"><button class="btn ghost small" style="flex:1" data-a="rBackup">💾 Копия сейчас</button><button class="btn ghost small" style="flex:1" data-a="rExcel">📊 Выгрузка в Excel</button></div></div>
+    <div class="card"><b>Корзина (30 дней)</b>${s.trash.length ? s.trash.map((t2) => `<div class="row between" style="gap:6px;align-items:center"><span class="col" style="gap:2px"><span>${esc(t2.name)} ${t2.objRole && ROLE_CLR[t2.objRole] ? rolePill(t2.objRole) : ""}</span><span class="muted">${esc(rTime(t2.at))}${t2.by ? " · " + esc(t2.by.name) : ""} · осталось ${t2.daysLeft} дн.</span></span>
+        <button class="btn ghost small" data-a="rRestore" data-v="${t2.audit_id}">Вернуть</button></div>`).join("") : `<span class="muted">Пусто</span>`}</div>
+    <div class="card"><b>Автоблок</b><div class="muted">Сотрудник, сделавший больше N удалений/блокировок за час, замораживается до вашего решения.</div>
+      <div class="row" style="gap:6px">${[5, 10, 20].map((n) => `<button class="chip ${s.limit === n ? "on" : ""}" data-a="rLimit" data-v="${n}">${n} в час</button>`).join("")}</div></div>
+    <div class="card"><b>Уведомления Root в бот</b>${AL.map(([k, l]) => `<label class="row between" style="align-items:center"><span>${l}</span><input type="checkbox" class="r_al" style="width:20px;height:20px;flex:none" value="${k}" ${s.alerts[k] === false ? "" : "checked"}></label>`).join("")}
+      <button class="btn ghost small" data-a="rAlertsSave">Сохранить</button></div>
+    <div class="card"><b>Вход в Root</b><div class="muted">Права Root никому не передаются.</div>
+      <input id="r_mail" placeholder="Почта для входа" value="${esc(s.email)}"><button class="btn ghost small" data-a="rMail">Сохранить почту</button>
+      ${S.ui.rpw ? `<button class="btn ghost small" data-a="rCode" data-v="pass">Получить код в бот</button><input id="r_code" placeholder="Код из бота" inputmode="numeric" maxlength="6"><input id="r_p1" type="password" placeholder="Новый пароль" autocomplete="new-password"><input id="r_p2" type="password" placeholder="Повторите пароль" autocomplete="new-password"><button class="btn" data-a="rSetPass">Сменить пароль</button>`
+        : `<button class="btn ghost small" data-a="ui" data-v="rpw">Сменить пароль</button>`}
+      <button class="btn red small" data-a="rLogout">Выйти из Root</button></div>`;
+}
+function viewAsBanner() {
+  return S.viewAs ? `<div class="card red-card" style="flex-direction:row;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px"><span style="font-size:13px;color:#991B1B">👁 Вы смотрите как <b>${esc(S.viewAs.name)}</b> · только просмотр</span><button class="btn small" data-a="rViewExit">Выйти</button></div>` : "";
+}
+async function rootRefresh() { S.keepScroll = true; await LOADERS.root[S.tab](); render(); }
+function rootNeedCode(label, fn) { S.ui.rcode = { label, fn }; S.keepScroll = true; render(); setTimeout(() => { const b = document.getElementById("rcodebox"); if (b) b.scrollIntoView({ block: "center" }); }, 50); }
+Object.assign(ACT, {
+  noop: async () => {},
+  rWay: async (v) => { S.ui.rway = v; render(); },
+  rCode: async (v) => run(async () => { await api("rootCodeSend", { purpose: v, what: v === "pass" ? "смена пароля Root" : (S.ui.rcode && S.ui.rcode.label) || "действие" }); }, "Код отправлен в бот"),
+  rSetPass: async () => run(async () => {
+    if (val("r_p1") !== val("r_p2")) throw new Error("Пароли не совпадают");
+    await api("rootSetPass", { code: val("r_code"), password: val("r_p1") }); S.ui.rpw = false; S.d.RST = null; await openTab(S.tab);
+  }, "Пароль сохранён"),
+  rLogin: async (v, el) => run(async () => {
+    el.disabled = true;
+    try { const r = await api("rootLogin", { way: S.ui.rway || "tg", ident: val("r_id"), password: val("r_pw") }); S.rootTok = r.token; try { sessionStorage.setItem("rtok", r.token); } catch (e) {} await openTab(0); }
+    finally { el.disabled = false; }
+  }),
+  rLogout: async () => { try { await api("rootLogout"); } catch (e) {} S.rootTok = null; try { sessionStorage.removeItem("rtok"); } catch (e) {} S.d.RST = null; await openTab(0); },
+  rAlertHide: async (v) => { if (S.d.RH) S.d.RH.alerts = S.d.RH.alerts.filter((a) => String(a.id) !== String(v)); S.keepScroll = true; render(); try { await api("rootAlertHide", { id: Number(v) }); } catch (e) { toast(e.message, true); } },
+  rAlertOpen: async (v) => {
+    const a = S.d.RH && S.d.RH.alerts.find((x) => String(x.id) === String(v)); if (!a) return;
+    S.d.rWho = a.actor ? a.actor.id : ""; S.d.rKind = "all"; S.d.rFocus = a.audit_id || null;
+    await openTab(1);
+    setTimeout(() => { const el = document.getElementById("rl_" + a.audit_id); if (el) el.scrollIntoView({ block: "center" }); }, 60);
+  },
+  rGoSys: async () => openTab(4),
+  rKind: async (v) => { S.d.rKind = v; await run(rootRefresh); },
+  rFocusOff: async () => { S.d.rFocus = null; await run(rootRefresh); },
+  rUndo: async (v, el) => {
+    const go = (code) => run(async () => { await api("rootUndo", { id: Number(v), code }); S.ui.rcode = null; await rootRefresh(); }, "Действие отменено");
+    if (el.dataset.code) rootNeedCode("Отмена денежного действия или действия с владельцем", go);
+    else { if (!confirm("Отменить это действие? Все его изменения вернутся назад.")) return; go(); }
+  },
+  rCodeOk: async () => { const c = S.ui.rcode; if (c) await c.fn(val("r_code2")); },
+  rCodeCancel: async () => { S.ui.rcode = null; S.keepScroll = true; render(); },
+  rScope: async (v) => { S.ui.rat = val("r_at"); S.ui.rscope = v; S.ui.rprev = null; S.keepScroll = true; render(); },
+  rPreview: async () => run(async () => {
+    S.ui.rat = val("r_at"); S.ui.rsel = [...document.querySelectorAll(".r_sel:checked")].map((e) => e.value);
+    S.ui.rprev = await api("rootRollbackPreview", { at: S.ui.rat, scope: S.ui.rscope || "all", actors: S.ui.rsel }); S.keepScroll = true; render();
+  }),
+  rRollback: async () => rootNeedCode(`Откат ${S.ui.rscope === "users" ? "действий выбранных людей (" + (S.ui.rsel || []).length + ")" : "всей базы"} к ${(S.ui.rat || "").replace("T", " ")}`, (code) => run(async () => {
+    const r = await api("rootRollback", { at: S.ui.rat, scope: S.ui.rscope || "all", actors: S.ui.rsel || [], code }); S.ui.rcode = null; S.ui.rprev = null; await rootRefresh(); toast(`Откат выполнен: ${r.ok} изменений`);
+  })),
+  rUndoBatch: async () => rootNeedCode("Отмена последнего отката", (code) => run(async () => { await api("rootUndoBatch", { batch: S.d.RB.batch, code }); S.ui.rcode = null; S.d.RB = null; await rootRefresh(); }, "Откат отменён")),
+  rOpenP: async (v, el) => { if (el && el.tagName === "BUTTON") return; S.ui.rp = S.ui.rp === v ? null : v; S.keepScroll = true; render(); },
+  rPOp: async (v, el) => {
+    const op = el.dataset.op, p = (S.d.RP || []).find((x) => x.id === v); if (!p) return;
+    const go = (code) => run(async () => { await api("rootPerson", { id: v, op, code }); S.ui.rcode = null; await rootRefresh(); }, { kick: "Выкинут(а) из приложения", freeze: "Заморожен(а)", unfreeze: "Разморожен(а)", delete: "Удалён(а) · можно вернуть из корзины" }[op]);
+    if (op === "delete" && el.dataset.owner) return rootNeedCode(`Удаление владельца: ${p.name}`, go);
+    if (!confirm({ kick: `Выкинуть ${p.name} из приложения? Чтобы вернуться, придётся открыть его заново.`, freeze: `Заморозить ${p.name}? Вход будет закрыт.`, unfreeze: `Разморозить ${p.name}?`, delete: `Удалить ${p.name}? 30 дней можно вернуть из корзины.` }[op])) return;
+    go();
+  },
+  rKickAll: async () => { if (!confirm("Выкинуть из приложения всех, кроме вас? Каждому придётся открыть приложение заново.")) return; await run(async () => api("rootKickAll"), "Все выкинуты"); },
+  rViewAs: async (v) => run(async () => {
+    S.rootSaved = { me: S.me, roles: S.roles, view: S.view, tab: S.tab };
+    S.viewAs = { id: v, name: "" };
+    const me = await api("me").catch((e) => { S.viewAs = null; throw e; });
+    S.viewAs = { id: v, name: me.person.full_name }; S.roles = me.roles; S.me = me.person; S.d = {};
+    S.view = views().find((x) => x !== "root"); if (!S.view) { S.viewAs = null; Object.assign(S, S.rootSaved); throw new Error("У пользователя нет экранов"); }
+    await openTab(0);
+  }),
+  rViewExit: async () => { const s = S.rootSaved; S.viewAs = null; S.d = {}; if (s) { S.me = s.me; S.roles = s.roles; S.view = "root"; } await openTab(3); },
+  rMaint: async () => run(async () => { const on = !(S.d.RS.maintenance.on); if (on && !confirm("Включить режим обслуживания? Все, кроме вас, увидят сообщение о технических работах.")) return; await api("rootSet", { key: "maintenance", on, text: val("r_mt") }); await rootRefresh(); }),
+  rBackup: async (v, el) => run(async () => { el.disabled = true; try { await api("rootBackupNow"); await rootRefresh(); } finally { el.disabled = false; } }, "Копия отправлена"),
+  rExcel: async (v, el) => run(async () => { el.disabled = true; try { await api("rootExcel"); } finally { el.disabled = false; } }, "Файл отправлен вам в бот"),
+  rRestore: async (v) => { if (!confirm("Вернуть из корзины?")) return; await run(async () => { await api("rootUndo", { id: Number(v) }); await rootRefresh(); }, "Возвращено"); },
+  rLimit: async (v) => run(async () => { await api("rootSet", { key: "limit", value: Number(v) }); await rootRefresh(); }),
+  rAlertsSave: async () => run(async () => { const value = {}; document.querySelectorAll(".r_al").forEach((e) => { value[e.value] = e.checked; }); await api("rootSet", { key: "alerts", value }); await rootRefresh(); }, "Сохранено"),
+  rMail: async () => run(async () => { await api("rootSetEmail", { email: val("r_mail") }); await rootRefresh(); }, "Почта сохранена"),
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "r_who") { S.d.rWho = e.target.value; S.d.rFocus = null; run(rootRefresh); }
+  if (e.target.classList && e.target.classList.contains("r_sel")) { S.ui.rsel = [...document.querySelectorAll(".r_sel:checked")].map((x) => x.value); S.ui.rprev = null; }
+});
+let rqTimer;
+document.addEventListener("input", (e) => { if (e.target.id === "r_q") { clearTimeout(rqTimer); rqTimer = setTimeout(() => { S.d.rq = e.target.value; run(async () => { const r = await api("rootPeople", { q: S.d.rq }); S.d.RP = r.people; S.keepScroll = true; render(); const i = document.getElementById("r_q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); }, 400); } });
+
 // ---------- Запуск ----------
 (async function start() {
   initTheme();
   try { const lc = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || "ru"); S.lang = lc.startsWith("uz") ? "uz" : lc.startsWith("en") ? "en" : "ru"; } catch { S.lang = "ru"; }
   if (!tg || !tg.initData) { S.fatal = t("openInTg"); return render(); }
   try {
+    try { S.rootTok = sessionStorage.getItem("rtok") || null; } catch (e) {}
     const me = await api("me");
     S.me = me.person; S.roles = me.roles; S.lang = me.person.lang || "ru"; S.center = me.center || { phone: "", hours: "" };
-    S.view = views()[0];
+    S.view = views().find((v) => v !== "root") || views()[0];
     if (!S.view) { S.fatal = t("soon"); return render(); }
     await openTab(0);
   } catch (e) {
+    if (e.code === "kicked" || e.code === "maintenance") return;
     S.fatal = e.code === "not_registered" ? t("notReg") : e.code === "frozen" ? t("frozenMsg") : "Ошибка: " + e.message;
     render();
   }
