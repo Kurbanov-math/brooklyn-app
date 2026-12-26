@@ -733,8 +733,8 @@ const ACT = {
     const f = document.getElementById("c_file").files[0];
     if (!f) return toast(t("file") + "?", true);
     el.disabled = true;
-    const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
-    await run(async () => { await api("certUpload", { scope: S.ui.cscope || "mine", title: val("c_title"), student_id: val("c_student"), filename: f.name, data }); await loadCerts(); render(); }, t("sent"));
+    const data = await fileB64(f);
+    await run(async () => { await api("certUpload", { scope: S.ui.cscope || "mine", title: val("c_title"), student_id: val("c_student"), filename: /^image\//.test(f.type || "") && !/gif|svg/.test(f.type) ? f.name.replace(/\.[^.]+$/, "") + ".jpg" : f.name, data }); await loadCerts(); render(); }, t("sent"));
     el.disabled = false;
   },
   fbk: async (v) => { S.ui.fbk = v; S.ui.fbSent = false; const txt = val("fb_text"); render(); document.getElementById("fb_text").value = txt; },
@@ -1061,7 +1061,7 @@ Object.assign(ACT, {
   t4test: async () => { S.ui.sub = "test"; S.d.T = null; render(); await run(async () => { S.d.T = await api("tTest", { group_id: S.d.L.group.id, date: S.d.L.date }); render(); }); },
   t4testback: async () => { S.ui.sub = null; render(); },
   t4testsave: async () => { const rows = [...document.querySelectorAll(".tts")].map((i) => ({ id: i.dataset.id, score: i.value, full_name: (S.d.T.rows.find((r) => r.id === i.dataset.id) || {}).full_name })); await run(async () => { await api("tTestSave", { group_id: S.d.L.group.id, date: val("tt_date"), rows }); S.d.T = await api("tTest", { group_id: S.d.L.group.id, date: val("tt_date") }); render(); }, t("sent")); },
-  t4got: async (v) => { const f = document.getElementById("po_" + v) && document.getElementById("po_" + v).files[0]; let data = null; if (f) data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(f); }); await run(async () => { await api("tSalaryOk", { id: v, data }); S.d.tfin = (await api("tFinance")).months; render(); }, t("sent")); },
+  t4got: async (v) => { const f = document.getElementById("po_" + v) && document.getElementById("po_" + v).files[0]; let data = null; if (f) data = await fileB64(f); await run(async () => { await api("tSalaryOk", { id: v, data }); S.d.tfin = (await api("tFinance")).months; render(); }, t("sent")); },
   t4link: async (v) => { S.ui.link = v; render(); },
   t4ng: async (v) => { S.ui.ng = S.ui.ng || {}; S.ui.ng[v] = !S.ui.ng[v]; const txt = val("nt_text"); render(); const el = document.getElementById("nt_text"); if (el) el.value = txt; },
   t4bank: async () => { S.ui.bankOpen = !S.ui.bankOpen; S.keepScroll = true; render(); },
@@ -1159,7 +1159,26 @@ const balStyle = (b) => b < 0 ? { bg: "#FEF2F2", border: "#FCA5A5", fg: "#B91C1C
 const perText = (p) => !p ? sp("noPeriod") : `${sp("period")}: ${fmtShort(p.started_on)} — ${p.ended_on ? fmtShort(p.ended_on) : sp("going")}`;
 const gradeColor = (g) => g === "6" || g === "5" ? ["#DCFCE7", "#166534"] : g === "4" ? ["#DBEAFE", "#1E40AF"] : g === "3" ? ["#FEF3C7", "#92400E"] : ["#FEE2E2", "#991B1B"];
 const sid = () => (isParentView() ? S.d.child : undefined);
-const fileB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+const rawB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+// v41: фото из галереи бывают по 5–15 МБ — перед отправкой уменьшаем до 2000 px и сжимаем в JPEG (~300–700 КБ)
+async function shrinkImage(f, max = 2000, q = 0.82) {
+  if (!f || !/^image\//.test(f.type || "") || /gif|svg/.test(f.type)) return null;
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise((res) => c.toBlob(res, "image/jpeg", q));
+    return b && b.size > 0 ? b : null;
+  } catch (e) { return null; } finally { URL.revokeObjectURL(url); }
+}
+async function fileB64(f) {
+  const small = await shrinkImage(f);
+  if (small) return rawB64(small);
+  if (f.size > 9.5 * 1048576) throw new Error("Фото слишком большое и не открылось. Сделайте скриншот этого фото и отправьте скриншот.");
+  return rawB64(f);
+}
 
 // запросы ученика/родителя — с выбранной группой
 const spApi = (a, b) => api(a, Object.assign({ group_id: S.d.grp || null }, b || {}));
@@ -1399,8 +1418,9 @@ Object.assign(ACT, {
   hwDebtGo: async (v) => { S.tab = 1; S.ui.hwTopic = String(v); S.d.HT = null; render(); await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); },
   hwUnpick: async (v) => { HWP.splice(Number(v), 1); S.keepScroll = true; render(); },
   hwDel: async (v) => { if (!confirm("Удалить это фото?")) return; await run(async () => { await spApi("sHwFileDel", { id: v }); S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); S.keepScroll = true; render(); }); },
-  spHwSend: async (v, el) => { const fs = HWP.slice(); if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true;
-    const files = []; for (const f of fs) files.push(await fileB64(f));
+  spHwSend: async (v, el) => { const fs = HWP.slice(); if (!fs.length) return toast(sp("addPhotos") + "?", true); el.disabled = true; const lbl = el.textContent;
+    const files = []; try { for (let i = 0; i < fs.length; i++) { el.textContent = `Готовлю фото ${i + 1} из ${fs.length}…`; files.push(await fileB64(fs[i])); } } catch (e) { el.disabled = false; el.textContent = lbl; return toast(e.message, true); }
+    el.textContent = "Отправляю…";
     await run(async () => { await spApi("sHwUpload", { number: Number(S.ui.hwTopic), files }); HWP.length = 0; S.d.HT = await spApi("sHwTopic", { number: Number(S.ui.hwTopic) }); render(); }, t("sent")); el.disabled = false; },
   spAns: async (v) => { S.ui.ans = v || null; S.d.ANS = null; render(); if (v) await run(async () => { S.d.ANS = await spApi("sAnswers", { student_id: sid(), number: Number(v) }); render(); }); },
   spWatch: async (v) => run(async () => { const r = await spApi("sVideoSend", { student_id: sid(), topic_id: v });
