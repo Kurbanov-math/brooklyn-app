@@ -1574,7 +1574,12 @@ function a4Student() {
   const p = D.student, c = D.balance < 0 ? "red" : D.balance < 100000 ? "yellow" : "green";
   return `${bk}<div class="card">
       <b style="font-size:18px">${esc(p.full_name)}</b>
-      ${D.groups.length ? D.groups.map((g) => `<div style="font-size:14px">${esc(g.name)}${g.trial ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">пробный</span>` : ""}<br><span class="muted">${esc([g.schedule, g.room].filter(Boolean).join(" · "))}</span></div>`).join("") : `<div class="muted">Без группы</div>`}
+      ${D.groups.length ? D.groups.map((g) => `<div style="font-size:14px">${esc(g.name)}${g.trial ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">пробный</span>` : ""}<br><span class="muted">${esc([g.schedule, g.room].filter(Boolean).join(" · "))}</span>
+        ${S.ui.jEdit === g.id ? `<div class="col" style="gap:6px;margin-top:6px;background:#F7F9FC;border-radius:10px;padding:8px">
+            <label class="f">В группе с<input id="j_date" type="date" value="${esc(g.joined_at)}" min="2026-09-01" max="${tkToday()}"></label>
+            <div class="muted" style="font-size:12px">С этой даты ученик появится у учителя во всех уроках, и их можно будет отметить задним числом. За отмеченные прошлые уроки появятся начисления.</div>
+            <div class="row"><button class="btn small" style="flex:1" data-a="a4JoinSave" data-v="${g.id}">Сохранить</button><button class="btn ghost small" data-a="a4JoinEdit" data-v="">Отмена</button></div></div>`
+          : `<div class="row" style="gap:6px;align-items:center;margin-top:2px"><span class="muted">В группе с: ${esc(fmtD(g.joined_at))} ${esc(g.joined_at.slice(0, 4))}</span>${S.roles.includes("admin") ? `<button class="btn ghost small" style="height:26px;padding:0 8px" data-a="a4JoinEdit" data-v="${g.id}" aria-label="Изменить дату">✏️</button>` : ""}</div>`}</div>`).join("") : `<div class="muted">Без группы</div>`}
       <div class="kv"><span>Телефон</span><a href="tel:+${esc(p.phone)}" style="font-weight:600">${esc(prettyPhone(p.phone))}</a></div>
       ${p.school_class ? `<div class="kv"><span>Класс</span><span>${esc(p.school_class)}</span></div>` : ""}
       <button class="btn ${p.is_grant ? "green" : "ghost"} small" style="display:flex;justify-content:space-between" data-a="a4Grant" data-v="${p.id}" data-on="${p.is_grant ? "" : "1"}"><span>🎁 Грант</span><span>${p.is_grant ? "включён · выключить" : "выключен · включить"}</span></button>
@@ -1823,6 +1828,8 @@ Object.assign(ACT, {
   a4RegNo: async (v) => { if (!confirm("Отклонить заявку?")) return; await run(async () => { await api("regReject", { id: v }); await loadA4Home(); render(); }, t("sent")); },
   a4TrOk: async (v) => run(async () => { await api("transferDecide", { id: v, ok: true }); await loadA4Home(); render(); }, t("sent")),
   a4TrNo: async (v) => run(async () => { await api("transferDecide", { id: v, ok: false }); await loadA4Home(); render(); }, t("sent")),
+  a4JoinEdit: async (v) => { S.ui.jEdit = v || null; S.keepScroll = true; render(); },
+  a4JoinSave: async (v) => run(async () => { const d = val("j_date"); const r = await api("aMemberJoined", { student_id: S.ui.st, group_id: v, date: d }); S.ui.jEdit = null; S.d.AS1 = await api("aStudent", { id: S.ui.st }); S.keepScroll = true; render(); toast(r.note || "Дата сохранена"); }),
   a4Open: async (v) => { if (!v) { S.ui.st = null; render(); return; } if (S.tab !== 1) { S.d.umode = "students"; await openTab(1); } S.ui.st = v; S.d.AS1 = null; render(); await run(async () => { S.d.AS1 = await api("aStudent", { id: v }); render(); }); },
   a4Mode: async (v) => { S.d.umode = v; S.ui.addU = false; S.ui.person = null; render(); await run(async () => { await loadA4Users(); render(); }); },
   a4AddU: async () => { S.ui.addU = !S.ui.addU; render(); },
