@@ -2481,10 +2481,11 @@ function su4Past(Q) {
   const intro = `<div class="muted" style="font-size:13px">Здесь можно вписать оценки за ДЗ, которые вы проверили до запуска приложения. Выберите группу и урок.</div>`;
   if (!gid) return intro + gSel;
   if (!P) return intro + gSel + loading();
-  if (!P.lessons.length) return intro + gSel + `<div class="muted">У этой группы пока нет отмеченных уроков. Сначала учитель отмечает посещаемость.</div>`;
+  if (!P.lessons.length) return intro + gSel + `<div class="muted">У этой группы пока нет уроков в приложении. Сначала учитель создаёт урок на нужную дату (достаточно указать тему).</div>`;
   const lSel = `<label class="f">Урок<select id="sp_l" data-a="noop"><option value="">— выберите дату —</option>${P.lessons.map((l) => `<option value="${l.id}" ${P.lesson && P.lesson.id === l.id ? "selected" : ""}>${esc(fmtD(l.date))} ${esc(l.date.slice(0, 4))}${l.topic ? " · тема №" + l.topic : ""}</option>`).join("")}</select></label>`;
   if (!P.rows) return intro + gSel + lSel;
   const ATT = { present: "был", online: "онлайн", absent: "н" };
+  if (!P.rows.length) return intro + gSel + lSel + `<div class="card yellow-card" style="gap:4px"><b style="font-size:14px">На эту дату в группе нет учеников</b><div style="font-size:13px;color:#92400E">Ученики добавлены в приложение позже. Попросите админа: Группы → эта группа → «📅 Изменить дату начала для всей группы».</div></div>`;
   return intro + gSel + lSel + `<div class="card" style="gap:6px;padding:10px">
       <div class="row" style="gap:6px;font-size:12px;color:#5F6673;font-weight:600"><span style="flex:1">Ученик</span><span style="width:64px;text-align:center">ДЗ-1</span><span style="width:64px;text-align:center">ДЗ-2</span></div>
       ${P.rows.map((r) => `<div class="row" style="gap:6px;align-items:center"><span style="flex:1;font-size:14px;min-width:0">${esc(r.name)} <span class="muted" style="font-size:11px">${ATT[r.att] || ""}</span></span>
