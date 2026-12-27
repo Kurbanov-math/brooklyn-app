@@ -1575,7 +1575,14 @@ function a4AddStudent() {
       <input id="pp_phone" placeholder="Телефон родителя: 90 123 45 67" inputmode="tel">
       <input id="pp_first" placeholder="Имя родителя (например: Дилноза)">
       ${S.ui.pp2 ? `<input id="pp2_phone" placeholder="Телефон второго родителя" inputmode="tel"><input id="pp2_first" placeholder="Имя второго родителя">` : `<button class="btn ghost small" data-a="a4PP2">+ Второй родитель</button>`}
-      <div class="muted" style="font-size:12px">Когда родитель откроет бота и отправит этот номер, он сразу попадёт в приложение и увидит ребёнка.</div></div>` : ""}
+      <div class="muted" style="font-size:12px">Когда родитель откроет бота и отправит этот номер, он сразу попадёт в приложение и увидит ребёнка.</div></div>
+    <div class="col" style="gap:6px;background:#F7F9FC;border-radius:10px;padding:8px">
+      <b style="font-size:14px">Группа <span class="muted" style="font-weight:400">(можно выбрать позже)</span></b>
+      <select id="pa_group" data-a="noop"><option value="">— без группы —</option>${((S.d.refs && S.d.refs.groups) || []).map((g) => `<option value="${g.id}" ${g.count >= g.max_students ? "disabled" : ""} ${S.ui.paGroup === g.id ? "selected" : ""}>${esc(g.name)} · ${g.count}/${g.max_students}${g.time ? " · " + esc(g.time) : ""}${g.count >= g.max_students ? " · мест нет" : ""}</option>`).join("")}</select>
+      ${S.ui.paGroup ? `<label class="f">В группе с<input id="pa_joined" type="date" value="${tkToday()}" min="2026-09-01" max="${tkToday()}"></label>
+      <div class="muted" style="font-size:12px">Если ученик уже ходил к вам раньше — поставьте дату, с которой он ходит.</div>
+      <label class="row" style="gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pa_trial" style="width:20px;height:20px;flex:none" checked> Первый урок пробный (бесплатно, если не продолжит)</label>` : ""}
+      <label class="row" style="gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pa_grant" style="width:20px;height:20px;flex:none"> Грант (обучение бесплатно)</label></div>` : ""}
     <div class="row"><button class="btn" style="flex:1" data-a="a4AddStudent">Сохранить</button><button class="btn ghost" data-a="a4AddU">Отмена</button></div></div>`;
 }
 function a4AddStaff() {
@@ -1881,15 +1888,17 @@ Object.assign(ACT, {
   a4JoinSave: async (v) => run(async () => { const d = val("j_date"); const r = await api("aMemberJoined", { student_id: S.ui.st, group_id: v, date: d }); S.ui.jEdit = null; S.d.AS1 = await api("aStudent", { id: S.ui.st }); S.keepScroll = true; render(); toast(r.note || "Дата сохранена"); }),
   a4Open: async (v) => { if (!v) { S.ui.st = null; render(); return; } if (S.tab !== 1) { S.d.umode = "students"; await openTab(1); } S.ui.st = v; S.d.AS1 = null; render(); await run(async () => { S.d.AS1 = await api("aStudent", { id: v }); render(); }); },
   a4Mode: async (v) => { S.d.umode = v; S.ui.addU = false; S.ui.person = null; render(); await run(async () => { await loadA4Users(); render(); }); },
-  a4AddU: async () => { S.ui.addU = !S.ui.addU; render(); },
+  a4AddU: async () => { S.ui.addU = !S.ui.addU; S.ui.paGroup = null; render(); if (S.ui.addU && !S.d.refs) await run(async () => { S.d.refs = await api("refs"); render(); }); },
   a4SRole: async (v) => { S.ui.sa_last = val("sa_last"); S.ui.sa_first = val("sa_first"); S.ui.sa_phone = val("sa_phone"); S.ui.srole = v; S.keepScroll = true; render(); },
   a4AddStudent: async () => run(async () => {
     const role = val("pa_role");
     const parents = role === "student" ? [{ phone: val("pp_phone"), first_name: val("pp_first") }, { phone: val("pp2_phone"), first_name: val("pp2_first") }].filter((x) => x.phone) : [];
-    const r = await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role, parents });
-    S.ui.addU = false; S.ui.pp2 = false; await loadA4Users(); render(); toast(r && r.parents ? `Сохранено · родителей привязано: ${r.parents}` : t("sent"));
+    const chk = (id) => { const e = document.getElementById(id); return !!(e && e.checked); };
+    const r = await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role, parents,
+      group_id: role === "student" ? val("pa_group") || null : null, joined_at: val("pa_joined") || null, trial: chk("pa_trial"), grant: chk("pa_grant") });
+    S.ui.addU = false; S.ui.pp2 = false; S.ui.paGroup = null; S.d.refs = await api("refs"); await loadA4Users(); render(); toast(r && r.parents ? `Сохранено · родителей привязано: ${r.parents}` : t("sent"));
   }),
-  a4PP2: async () => { const keep = ["pa_last", "pa_first", "pa_phone", "pp_phone", "pp_first"].map((k) => [k, val(k)]); S.ui.pp2 = true; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const e = document.getElementById(k); if (e) e.value = v; }); },
+  a4PP2: async () => { const keep = ["pa_last", "pa_first", "pa_phone", "pp_phone", "pp_first", "pa_joined"].map((k) => [k, val(k)]); S.ui.pp2 = true; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const e = document.getElementById(k); if (e) e.value = v; }); },
   a4ParOpen: async (v) => { S.ui.parAdd = !S.ui.parAdd; S.keepScroll = true; render(); },
   a4ParSave: async () => run(async () => {
     const r = await api("aParentAdd", { student_id: S.ui.st, phone: val("np_phone"), first_name: val("np_first") });
@@ -2980,6 +2989,7 @@ Object.assign(ACT, {
   rMail: async () => run(async () => { await api("rootSetEmail", { email: val("r_mail") }); await rootRefresh(); }, "Почта сохранена"),
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "pa_group") { const keep = ["pa_last", "pa_first", "pa_phone", "pp_phone", "pp_first", "pp2_phone", "pp2_first"].map((k) => [k, val(k)]); const gr = document.getElementById("pa_grant"), gv = gr && gr.checked; S.ui.paGroup = e.target.value || null; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const x = document.getElementById(k); if (x) x.value = v; }); const g2 = document.getElementById("pa_grant"); if (g2) g2.checked = gv; }
   if (e.target.id === "pa_role") { const keep = ["pa_last", "pa_first", "pa_phone"].map((k) => [k, val(k)]); S.ui.paRole = e.target.value; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const x = document.getElementById(k); if (x) x.value = v; }); }
   if (e.target.classList && e.target.classList.contains("an_g")) {
     S.ui.anText = val("an_text"); S.ui.anG = [...document.querySelectorAll(".an_g:checked")].map((x) => x.value); S.d.anPrev = null; S.keepScroll = true; render();
