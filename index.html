@@ -1553,11 +1553,29 @@ function a4StatusBlock(p, noDel) {
     <div class="row"><button class="btn blue" style="flex:1" data-a="a4Status" data-v="${p.id}" data-s="${fr ? "active" : "frozen"}">${fr ? "Разморозить" : "Заморозить"}</button>
     ${noDel ? "" : `<button class="btn red" style="flex:1" data-a="a4Status" data-v="${p.id}" data-s="deleted">Удалить</button>`}</div>`;
 }
+// v49: когда человек последний раз заходил в приложение
+function seenLine(x) {
+  if (!x.telegram_id) return `<div class="kv"><span>Вход в приложение</span><span style="color:#B45309;font-weight:600">ещё не заходил</span></div>`;
+  if (!x.last_seen_at) return `<div class="kv"><span>Последний вход</span><span class="muted">нет данных</span></div>`;
+  const ms = Date.now() - Date.parse(x.last_seen_at), loc = new Date(Date.parse(x.last_seen_at) + 5 * 3600e3).toISOString();
+  const day = loc.slice(0, 10), hm = loc.slice(11, 16), td = tkToday();
+  const yd = new Date(Date.parse(td + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
+  const days = Math.floor((Date.parse(td + "T00:00:00Z") - Date.parse(day + "T00:00:00Z")) / 864e5);
+  const txt = ms < 10 * 60e3 ? "только что" : day === td ? `сегодня ${hm}` : day === yd ? `вчера ${hm}` : days < 7 ? `${days} дн. назад` : `${fmtD(day)} ${day.slice(0, 4)}`;
+  const clr = days >= 14 ? "#B91C1C" : days >= 7 ? "#B45309" : "#15803D";
+  return `<div class="kv"><span>Последний вход</span><span style="color:${clr};font-weight:600">${esc(txt)}</span></div>`;
+}
 function a4AddStudent() {
   if (!S.ui.addU) return `<button class="btn dash" data-a="a4AddU">+ Добавить ученика или родителя</button>`;
   return `<div class="card"><div class="muted">Обычно ученики регистрируются через бота. Здесь — если нужно добавить вручную.</div>
     <input id="pa_last" placeholder="Фамилия"><input id="pa_first" placeholder="Имя"><input id="pa_phone" placeholder="Телефон: 90 123 45 67" inputmode="tel">
-    <select id="pa_role"><option value="student">Ученик</option><option value="parent">Родитель</option></select>
+    <select id="pa_role" data-a="noop"><option value="student" ${S.ui.paRole !== "parent" ? "selected" : ""}>Ученик</option><option value="parent" ${S.ui.paRole === "parent" ? "selected" : ""}>Родитель</option></select>
+    ${S.ui.paRole !== "parent" ? `<div class="col" style="gap:6px;background:#F7F9FC;border-radius:10px;padding:8px">
+      <b style="font-size:14px">Родитель <span class="muted" style="font-weight:400">(можно не заполнять)</span></b>
+      <input id="pp_phone" placeholder="Телефон родителя: 90 123 45 67" inputmode="tel">
+      <input id="pp_first" placeholder="Имя родителя (например: Дилноза)">
+      ${S.ui.pp2 ? `<input id="pp2_phone" placeholder="Телефон второго родителя" inputmode="tel"><input id="pp2_first" placeholder="Имя второго родителя">` : `<button class="btn ghost small" data-a="a4PP2">+ Второй родитель</button>`}
+      <div class="muted" style="font-size:12px">Когда родитель откроет бота и отправит этот номер, он сразу попадёт в приложение и увидит ребёнка.</div></div>` : ""}
     <div class="row"><button class="btn" style="flex:1" data-a="a4AddStudent">Сохранить</button><button class="btn ghost" data-a="a4AddU">Отмена</button></div></div>`;
 }
 function a4AddStaff() {
@@ -1589,8 +1607,9 @@ function a4Student() {
             <label class="f">В группе с<input id="j_date" type="date" value="${esc(g.joined_at)}" min="2026-09-01" max="${tkToday()}"></label>
             <div class="muted" style="font-size:12px">С этой даты ученик появится у учителя во всех уроках, и их можно будет отметить задним числом. За отмеченные прошлые уроки появятся начисления.</div>
             <div class="row"><button class="btn small" style="flex:1" data-a="a4JoinSave" data-v="${g.id}">Сохранить</button><button class="btn ghost small" data-a="a4JoinEdit" data-v="">Отмена</button></div></div>`
-          : `<div class="row" style="gap:6px;align-items:center;margin-top:2px"><span class="muted">В группе с: ${esc(fmtD(g.joined_at))} ${esc(g.joined_at.slice(0, 4))}</span>${S.roles.includes("admin") ? `<button class="btn ghost small" style="height:26px;padding:0 8px" data-a="a4JoinEdit" data-v="${g.id}" aria-label="Изменить дату">✏️</button>` : ""}</div>`}</div>`).join("") : `<div class="muted">Без группы</div>`}
+          : `<div class="row" style="gap:6px;align-items:center;margin-top:2px"><span class="muted">В группе с: ${g.joined_at ? esc(fmtD(g.joined_at)) + " " + esc(g.joined_at.slice(0, 4)) : "—"}</span>${S.roles.includes("admin") ? `<button class="btn ghost small" style="height:26px;padding:0 8px" data-a="a4JoinEdit" data-v="${g.id}" aria-label="Изменить дату">✏️</button>` : ""}</div>`}</div>`).join("") : `<div class="muted">Без группы</div>`}
       <div class="kv"><span>Телефон</span><a href="tel:+${esc(p.phone)}" style="font-weight:600">${esc(prettyPhone(p.phone))}</a></div>
+      ${seenLine(p)}
       ${p.school_class ? `<div class="kv"><span>Класс</span><span>${esc(p.school_class)}</span></div>` : ""}
       <button class="btn ${p.is_grant ? "green" : "ghost"} small" style="display:flex;justify-content:space-between" data-a="a4Grant" data-v="${p.id}" data-on="${p.is_grant ? "" : "1"}"><span>🎁 Грант</span><span>${p.is_grant ? "включён · выключить" : "выключен · включить"}</span></button>
       ${p.source ? `<div class="kv"><span>Откуда узнал</span><span>${esc(p.source)}</span></div>` : ""}
@@ -1602,8 +1621,13 @@ function a4Student() {
       <b>${esc([x.first_name && !x.first_name.startsWith("Родитель") ? x.first_name : x.full_name, x.patronymic].filter(Boolean).join(" "))}</b>
       <div class="kv"><span>Телефон</span><a href="tel:+${esc(x.phone)}" style="font-weight:600">${esc(prettyPhone(x.phone))}</a></div>
       <div class="kv"><span>Когда звонить</span><span>${esc(x.call_time || "не указал")}</span></div>
-      ${x.telegram_id ? "" : `<div class="muted">Ещё не заходил в приложение</div>`}
+      ${seenLine(x)}
       ${a4EditBlock(x, ["last_name", "first_name", "patronymic", "phone", "call_time", "lang"])}</div>`).join("") : `<div class="muted">Не указаны</div>`}
+    ${S.ui.parAdd ? `<div class="card" style="gap:6px;background:#F7F9FC"><b style="font-size:14px">Новый родитель</b>
+        <input id="np_phone" placeholder="Телефон: 90 123 45 67" inputmode="tel"><input id="np_first" placeholder="Имя (можно не заполнять)">
+        <div class="muted" style="font-size:12px">Если этот номер уже есть в приложении — просто привяжем его к ученику.</div>
+        <div class="row"><button class="btn small" style="flex:1" data-a="a4ParSave">Добавить</button><button class="btn ghost small" data-a="a4ParOpen">Отмена</button></div></div>`
+      : `<button class="btn ghost small" data-a="a4ParOpen">+ Добавить родителя</button>`}
     <div class="card">${a4StatusBlock(p, true)}</div>`;
 }
 
@@ -1859,7 +1883,18 @@ Object.assign(ACT, {
   a4Mode: async (v) => { S.d.umode = v; S.ui.addU = false; S.ui.person = null; render(); await run(async () => { await loadA4Users(); render(); }); },
   a4AddU: async () => { S.ui.addU = !S.ui.addU; render(); },
   a4SRole: async (v) => { S.ui.sa_last = val("sa_last"); S.ui.sa_first = val("sa_first"); S.ui.sa_phone = val("sa_phone"); S.ui.srole = v; S.keepScroll = true; render(); },
-  a4AddStudent: async () => run(async () => { await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role: val("pa_role") }); S.ui.addU = false; await loadA4Users(); render(); }, t("sent")),
+  a4AddStudent: async () => run(async () => {
+    const role = val("pa_role");
+    const parents = role === "student" ? [{ phone: val("pp_phone"), first_name: val("pp_first") }, { phone: val("pp2_phone"), first_name: val("pp2_first") }].filter((x) => x.phone) : [];
+    const r = await api("personAdd", { last_name: val("pa_last"), first_name: val("pa_first"), phone: val("pa_phone"), role, parents });
+    S.ui.addU = false; S.ui.pp2 = false; await loadA4Users(); render(); toast(r && r.parents ? `Сохранено · родителей привязано: ${r.parents}` : t("sent"));
+  }),
+  a4PP2: async () => { const keep = ["pa_last", "pa_first", "pa_phone", "pp_phone", "pp_first"].map((k) => [k, val(k)]); S.ui.pp2 = true; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const e = document.getElementById(k); if (e) e.value = v; }); },
+  a4ParOpen: async (v) => { S.ui.parAdd = !S.ui.parAdd; S.keepScroll = true; render(); },
+  a4ParSave: async () => run(async () => {
+    const r = await api("aParentAdd", { student_id: S.ui.st, phone: val("np_phone"), first_name: val("np_first") });
+    S.ui.parAdd = false; S.d.AS1 = await api("aStudent", { id: S.ui.st }); S.keepScroll = true; render(); toast(r.existed ? "Привязан уже зарегистрированный родитель" : "Родитель добавлен");
+  }),
   a4Edit: async (v) => { S.ui.edit = v || null; S.ui.edLang = null; S.keepScroll = true; render(); },
   a4EdLang: async (v) => { const keep = {}; document.querySelectorAll("[id^=ed_]").forEach((e) => (keep[e.id] = e.value)); S.ui.edLang = v; S.keepScroll = true; render(); for (const k in keep) { const e = document.getElementById(k); if (e) e.value = keep[k]; } },
   a4EditSave: async (v, el) => {
@@ -2945,6 +2980,7 @@ Object.assign(ACT, {
   rMail: async () => run(async () => { await api("rootSetEmail", { email: val("r_mail") }); await rootRefresh(); }, "Почта сохранена"),
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "pa_role") { const keep = ["pa_last", "pa_first", "pa_phone"].map((k) => [k, val(k)]); S.ui.paRole = e.target.value; S.keepScroll = true; render(); keep.forEach(([k, v]) => { const x = document.getElementById(k); if (x) x.value = v; }); }
   if (e.target.classList && e.target.classList.contains("an_g")) {
     S.ui.anText = val("an_text"); S.ui.anG = [...document.querySelectorAll(".an_g:checked")].map((x) => x.value); S.d.anPrev = null; S.keepScroll = true; render();
     if (S.ui.anG.length) run(async () => { S.d.anPrev = await api("aAnnounce", { mode: "groups", dry: true, group_ids: S.ui.anG }); S.keepScroll = true; render(); });
