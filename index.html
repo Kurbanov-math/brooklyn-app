@@ -296,8 +296,21 @@ function render() {
     <div class="main">${body()}</div>
     ${nav.length ? `<div class="nav">${nav.map((n, i) => `<button class="${S.tab === i ? "on" : ""}" data-a="tab" data-v="${i}">${esc(n)}</button>`).join("")}</div>` : ""}`;
   trDom(app);
+  noAutofill(app);
   const nm = document.querySelector(".main"); if (nm && S.keepScroll) nm.scrollTop = scroll; S.keepScroll = false;
 }
+// v52: браузер не подсказывает и не запоминает ранее введённое в полях (кроме паролей Root)
+function noAutofill(root) {
+  (root || document).querySelectorAll("input, textarea").forEach((el) => {
+    if (el.dataset.naf || ["password", "checkbox", "radio", "file", "hidden", "date", "datetime-local", "time"].includes(el.type)) return;
+    el.dataset.naf = "1";
+    el.setAttribute("autocomplete", "off");
+    el.setAttribute("autocorrect", "off");
+    el.setAttribute("spellcheck", "false");
+    el.setAttribute("name", "f" + Math.random().toString(36).slice(2, 9));
+  });
+}
+try { new MutationObserver(() => noAutofill(document)).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
 
 function body() {
   if (S.view === "root") return rootBody();
@@ -877,9 +890,23 @@ function periodCol(kind) {
   const label = kind === "rating" ? tt("rating") : tt("fines");
   const range = !on ? (kind === "rating" ? tt("ratingOff") : tt("finesOff")) : per ? `${fmtShort(per.started_on)} — ${per.ended_on ? fmtShort(per.ended_on) : tt("going")}` : "—";
   return `<div class="col" style="gap:6px">
-    <div class="row between"><b style="font-size:14px">${label}</b><button class="btn small" style="height:26px;border-radius:13px;font-size:12px;padding:0 10px;background:${on ? "#DCFCE7" : "#F1F2F4"};color:${on ? "#166534" : "#5F6673"};border:1px solid ${on ? "#86EFAC" : "#D5D8DE"}" data-a="t4toggle" data-v="${kind}">${on ? tt("on") : tt("off")}</button></div>
+    <div class="row between"><button style="border:0;background:none;padding:0;font-size:14px;font-weight:700;color:${on ? "#2563EB" : "#5F6673"}" data-a="t4list" data-v="${kind}" ${on ? "" : "disabled"}>${label} ${on ? (S.ui.tlist === kind ? "▴" : "›") : ""}</button><button class="btn small" style="height:26px;border-radius:13px;font-size:12px;padding:0 10px;background:${on ? "#DCFCE7" : "#F1F2F4"};color:${on ? "#166534" : "#5F6673"};border:1px solid ${on ? "#86EFAC" : "#D5D8DE"}" data-a="t4toggle" data-v="${kind}">${on ? tt("on") : tt("off")}</button></div>
     <button class="btn ghost small" style="height:40px;opacity:${on ? 1 : 0.4};display:flex;align-items:center;justify-content:center;gap:6px;border-color:${S.ui.rp === kind ? "#2563EB" : "#D5D8DE"}" data-a="t4range" data-v="${kind}" ${on ? "" : "disabled"}>${CAL_SVG}<span>${range}</span></button>
   </div>`;
+}
+// v53: список рейтинга / штрафов группы, как у учеников
+function tList() {
+  const L = S.d.L, k = S.ui.tlist;
+  const per = k === "rating" ? L.rating : L.penalty;
+  const head = `<div class="muted" style="font-size:12px">${per ? `${fmtShort(per.started_on)} — ${per.ended_on ? fmtShort(per.ended_on) : tt("going")}` : "Период не начат"}</div>`;
+  if (k === "rating") {
+    const rows = L.ratingList || [];
+    return `<div class="col" style="gap:6px;border-top:1px solid #ECEEF1;padding-top:8px"><b style="font-size:14px">${tt("rating")}</b>${head}
+      ${rows.length ? rows.map((x) => `<div class="row" style="align-items:center;gap:12px;padding:8px 10px;border-radius:10px;background:#F7F9FC"><b style="width:26px;color:${x.place <= 3 ? "#B45309" : "#5F6673"}">${x.place}</b><span style="flex:1;font-weight:500">${esc(x.full_name)}</span><b>${x.total}</b></div>`).join("") : `<div class="muted">Пока нет оценок за этот период</div>`}</div>`;
+  }
+  const rows = (L.bankList || []);
+  return `<div class="col" style="gap:6px;border-top:1px solid #ECEEF1;padding-top:8px"><div class="row between"><b style="font-size:14px">${tt("fines")}</b><b class="bad">${fmt(L.bank)} сум</b></div>${head}
+    ${rows.length ? rows.map((x) => `<div class="row" style="align-items:center;gap:12px;padding:8px 10px;border-radius:10px;background:${x.teacher ? "#FFFBEB" : "#F7F9FC"}"><span style="flex:1;font-weight:500">${esc(x.full_name)}${x.teacher ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">учитель</span>` : ""}</span><b class="bad">${fmt(x.sum)}</b></div>`).join("") : `<div class="muted">Штрафов за этот период нет</div>`}</div>`;
 }
 function rangePicker() {
   const sel = S.d.rsel, ym = S.ui.rpm;
@@ -961,16 +988,18 @@ function lessonView4() {
     <div class="card" style="gap:8px">
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${periodCol("rating")}${periodCol("penalty")}</div>
       ${S.ui.rp ? rangePicker() : ""}
+      ${S.ui.tlist ? tList() : ""}
       ${L.group.penalties_enabled ? `<button class="kv" style="border:0;border-top:1px solid #ECEEF1;background:none;padding:8px 0 0;width:100%;color:#16181D" data-a="t4bank"><span style="font-weight:600">${tt("bank")} ${S.ui.bankOpen ? "▴" : "›"}</span><b class="bad">${fmt(L.bank)} сум</b></button>
         ${S.ui.bankOpen ? `<div class="col" style="gap:4px">${(L.bankList || []).length ? L.bankList.map((x) => `<div class="row between" style="font-size:14px;padding:4px 8px;border-radius:8px;background:${x.teacher ? "#FFFBEB" : "#F7F9FC"}"><span>${esc(x.full_name)}${x.teacher ? ` <span class="pill" style="background:#FEF3C7;color:#92400E">учитель</span>` : ""}</span><b class="bad">${fmt(x.sum)}</b></div>`).join("") : `<div class="muted">В банке пока пусто</div>`}</div>` : ""}` : ""}
     </div>
     <div class="card" style="gap:6px">
       <div class="row between">
         <button class="btn ghost small" data-a="t4gp">${esc(L.group.name)} ▾</button>
-        <button class="btn ghost small" data-a="t4mp">${MONTHS[S.lang][m - 1]} ${y} ▾</button>
+        ${(() => { const i = months.indexOf(ym), prev = months[i - 1] ?? null, next = months[i + 1] ?? null; // months: от старых к новым
+          const ab = (k, ch) => `<button class="btn ghost small" style="width:38px;padding:0;opacity:${k ? 1 : 0.35}" ${k ? `data-a="t4month" data-v="${k}"` : "disabled"} aria-label="${ch === "‹" ? "Предыдущий месяц" : "Следующий месяц"}">${ch}</button>`;
+          return `<span class="row" style="gap:4px;align-items:center">${ab(prev, "‹")}<b style="font-size:14px;min-width:110px;text-align:center">${MONTHS[S.lang][m - 1]} ${y}</b>${ab(next, "›")}</span>`; })()}
       </div>
       ${S.ui.gp ? `<div class="col" style="gap:4px">${L.mine.map((g) => `<button class="btn ${g.id === L.group.id ? "" : "ghost"} small" style="text-align:left" data-a="t4open" data-v="${g.id}">${esc(g.name)}</button>`).join("")}</div>` : ""}
-      ${S.ui.mp ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${months.map((k) => `<button class="btn ${k === ym ? "" : "ghost"} small" data-a="t4month" data-v="${k}">${MONTHS[S.lang][Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</button>`).join("")}</div>` : ""}
       <div class="muted" style="text-align:center;font-size:11px">${tt("closed", fmtShort(L.minDate) + " " + L.minDate.slice(0, 4))}</div>
       <div class="cal">${WD[S.lang].map((w) => `<div class="wd">${w}</div>`).join("")}${cells.join("")}</div>
     </div>
@@ -1041,6 +1070,7 @@ Object.assign(ACT, {
   t4tk: async (v) => { const L = S.d.L; L.tkind = v; L.endTopic = ""; if (v === "cont") { const st = rgStart(L); if (st[0]) L.topic = String(st[0]); } if (v === "rep" && L.prevLesson && L.prevLesson.end_topic) { L.topic = String(L.prevLesson.end_topic); L.endTask = L.endTask || String(L.prevLesson.end_task || ""); } S.ui.saved = false; S.keepScroll = true; render(); },
   t4back: async () => { S.ui.tg = null; S.d.L = null; render(); await run(async () => { await loadTGroups(); render(); }); },
   t4day: async (v) => run(async () => { await loadL(S.ui.tg, v); S.ui.row = null; S.ui.rc = null; S.keepScroll = true; render(); }),
+  t4list: async (v) => { S.ui.tlist = S.ui.tlist === v ? null : v; S.ui.rp = null; S.keepScroll = true; render(); },
   t4month: async (v) => { S.ui.mp = false; const d = v === tkToday().slice(0, 7) ? tkToday() : v + "-01"; await run(async () => { await loadL(S.ui.tg, d < S.d.L.minDate ? S.d.L.minDate : d); render(); }); },
   t4gp: async () => { S.ui.gp = !S.ui.gp; S.ui.mp = false; S.keepScroll = true; render(); },
   t4mp: async () => { S.ui.mp = !S.ui.mp; S.ui.gp = false; S.keepScroll = true; render(); },
@@ -1881,7 +1911,7 @@ Object.assign(ACT, {
     if (!confirm(`Поставить всем ученикам группы дату начала ${d.split("-").reverse().join(".")}?`)) return;
     el.disabled = true;
     try { const r = await api("aGroupJoined", { group_id: S.ui.group, date: d }); S.ui.gjEdit = false; S.d.GV = await api("groupView", { id: S.ui.group }); S.keepScroll = true; render();
-      toast(`Готово: изменено ${r.moved + r.partly}${r.partly ? ` (из них ${r.partly} — с даты перевода)` : ""}, без изменений ${r.same}`); }
+      toast(`Готово: изменено ${r.moved + r.partly}, без изменений ${r.same}`); if (r.notes && r.notes.length) setTimeout(() => alert("Особые случаи:\n\n" + r.notes.join("\n")), 300); }
     finally { el.disabled = false; }
   }),
   a4JoinEdit: async (v) => { S.ui.jEdit = v || null; S.keepScroll = true; render(); },
