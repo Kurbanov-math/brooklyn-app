@@ -2440,8 +2440,9 @@ async function loadSuQueue() { S.d.SQ = await api("spQueue", { status: S.d.sumod
 function su4Check() {
   if (S.ui.sw) return su4Work();
   const Q = S.d.SQ, mode = S.d.sumode || "new";
-  const tog = `<div class="row">${[["new", "Ждут проверки"], ["checked", "Проверенные"]].map(([id, lb]) => `<button class="btn ${mode === id ? "" : "ghost"}" style="flex:1" data-a="su4Mode" data-v="${id}">${lb}</button>`).join("")}</div>`;
+  const tog = `<div class="row" style="gap:6px">${[["new", "Ждут"], ["checked", "Проверенные"], ["past", "Прошлые"]].map(([id, lb]) => `<button class="btn small ${mode === id ? "" : "ghost"}" style="flex:1;height:40px" data-a="su4Mode" data-v="${id}">${lb}</button>`).join("")}</div>`;
   if (!Q) return tog + loading();
+  if (mode === "past") return tog + su4Past(Q);
   if (!Q.groups.length) return `<div class="muted">Вам пока не назначены группы. Их назначает администратор при добавлении сотрудника.</div>`;
   const gf = S.ui.sug || "";
   const items = Q.items.filter((x) => !gf || x.group === gf);
@@ -2453,6 +2454,32 @@ function su4Check() {
     : `<div class="muted">${mode === "checked" ? "Проверенных пока нет" : "Все ДЗ проверены 👍"}</div>`;
   return `${tog}${chips}${mode === "new" && items.length ? `<div class="muted">Сначала самые старые. Всего: ${items.length}</div>` : ""}${list}`;
 }
+
+// v44: оценки за прошлые ДЗ (проверенные до запуска приложения)
+function su4Past(Q) {
+  if (!Q.groups.length) return `<div class="muted">Вам пока не назначены группы.</div>`;
+  const P = S.d.SP, gid = S.ui.spg || "";
+  const gSel = `<label class="f">Группа<select id="sp_g" data-a="noop"><option value="">— выберите группу —</option>${Q.groups.map((g) => `<option value="${g.id}" ${gid === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>`;
+  const intro = `<div class="muted" style="font-size:13px">Здесь можно вписать оценки за ДЗ, которые вы проверили до запуска приложения. Выберите группу и урок.</div>`;
+  if (!gid) return intro + gSel;
+  if (!P) return intro + gSel + loading();
+  if (!P.lessons.length) return intro + gSel + `<div class="muted">У этой группы пока нет отмеченных уроков. Сначала учитель отмечает посещаемость.</div>`;
+  const lSel = `<label class="f">Урок<select id="sp_l" data-a="noop"><option value="">— выберите дату —</option>${P.lessons.map((l) => `<option value="${l.id}" ${P.lesson && P.lesson.id === l.id ? "selected" : ""}>${esc(fmtD(l.date))} ${esc(l.date.slice(0, 4))}${l.topic ? " · тема №" + l.topic : ""}</option>`).join("")}</select></label>`;
+  if (!P.rows) return intro + gSel + lSel;
+  const ATT = { present: "был", online: "онлайн", absent: "н" };
+  return intro + gSel + lSel + `<div class="card" style="gap:6px;padding:10px">
+      <div class="row" style="gap:6px;font-size:12px;color:#5F6673;font-weight:600"><span style="flex:1">Ученик</span><span style="width:64px;text-align:center">ДЗ-1</span><span style="width:64px;text-align:center">ДЗ-2</span></div>
+      ${P.rows.map((r) => `<div class="row" style="gap:6px;align-items:center"><span style="flex:1;font-size:14px;min-width:0">${esc(r.name)} <span class="muted" style="font-size:11px">${ATT[r.att] || ""}</span></span>
+        <input class="sp_in" data-id="${r.id}" data-k="hw1" value="${esc(r.hw1)}" inputmode="numeric" placeholder="—" style="width:64px;text-align:center;padding:0 4px">
+        <input class="sp_in" data-id="${r.id}" data-k="hw2" value="${esc(r.hw2)}" inputmode="numeric" placeholder="—" style="width:64px;text-align:center;padding:0 4px"></div>`).join("")}
+      <div class="muted" style="font-size:12px">Оценка 0–6 или «решено/всего», например 18/24. Пустое поле — оценки нет.</div>
+      <button class="btn" data-a="su4PastSave">Сохранить оценки</button></div>`;
+}
+async function loadSuPast() { S.d.SP = await api("spPast", { group_id: S.ui.spg, lesson_id: S.ui.spl || null }); }
+document.addEventListener("change", (e) => {
+  if (e.target.id === "sp_g") { S.ui.spg = e.target.value; S.ui.spl = null; S.d.SP = null; render(); if (S.ui.spg) run(async () => { await loadSuPast(); render(); }); }
+  if (e.target.id === "sp_l") { S.ui.spl = e.target.value || null; S.keepScroll = true; run(async () => { await loadSuPast(); S.keepScroll = true; render(); }); }
+});
 
 function su4Work() {
   const W = S.d.SW, bk = `<button class="btn ghost small" style="align-self:flex-start" data-a="su4Open" data-v="">‹ Назад</button>`;
@@ -2491,7 +2518,13 @@ function su4Work() {
 LOADERS.support = [() => loadSuQueue(), async () => { S.d.tfin = (await api("tFinance")).months; }, null];
 
 Object.assign(ACT, {
-  su4Mode: async (v) => { S.d.sumode = v; S.d.SQ = null; render(); await run(async () => { await loadSuQueue(); render(); }); },
+  su4Mode: async (v) => { S.d.sumode = v; S.d.SQ = null; render(); await run(async () => { await loadSuQueue(); if (v === "past" && S.ui.spg) await loadSuPast(); render(); }); },
+  su4PastSave: async (v, el) => run(async () => {
+    const by = {};
+    document.querySelectorAll(".sp_in").forEach((i) => { (by[i.dataset.id] = by[i.dataset.id] || { id: i.dataset.id })[i.dataset.k] = i.value; });
+    const rows = Object.values(by).map((r) => ({ ...r, name: (S.d.SP.rows.find((x) => x.id === r.id) || {}).name }));
+    el.disabled = true; try { const r = await api("spPastSave", { lesson_id: S.ui.spl, rows }); await loadSuPast(); S.keepScroll = true; render(); toast(`Сохранено: ${r.saved}`); } finally { el.disabled = false; }
+  }),
   su4G: async (v) => { S.ui.sug = v; render(); },
   su4Open: async (v) => {
     if (!v) { S.ui.sw = null; S.d.SW = null; render(); await run(async () => { await loadSuQueue(); render(); }); return; }
