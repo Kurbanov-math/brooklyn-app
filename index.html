@@ -988,7 +988,10 @@ function lessonView4() {
     </div>
     ${fut ? "" : L.rows.length ? `<div style="${GRID};padding:0 10px;font-size:11px;font-weight:700;color:#5F6673;text-align:center"><span style="text-align:left">${tt("name")}</span><span>${S.lang === "uz" ? "D" : S.lang === "en" ? "A" : "П"}</span><span>ДЗ-1</span><span>ДЗ-2</span><span>АКТ</span></div>
       ${rows}<div class="muted" style="font-size:11px">${tt("legend")}</div>
-      <button class="btn ${S.ui.saved ? "green" : ""}" data-a="t4save">${S.ui.saved ? tt("saved") : tt("save")}</button>` : `<div class="muted">${tt("noStudents")}</div>`}`;
+      <button class="btn ${S.ui.saved ? "green" : ""}" data-a="t4save">${S.ui.saved ? tt("saved") : tt("save")}</button>` : `<div class="card yellow-card" style="gap:4px"><b style="font-size:14px">${tt("noStudents")} на ${esc(fmtD(L.date))}</b>
+        <div style="font-size:13px;color:#92400E">Ученики добавлены в приложение позже этой даты. Если они уже ходили к вам тогда — попросите админа поменять «В группе с» в карточке ученика, и они появятся здесь.</div>
+        <div style="font-size:13px;color:#92400E">Тему урока можно сохранить и сейчас.</div></div>
+      <button class="btn ${S.ui.saved ? "green" : ""}" data-a="t4save">${S.ui.saved ? tt("saved") : "Сохранить тему урока"}</button>`}`;
 }
 
 function testView() {
