@@ -1336,12 +1336,18 @@ function spHw() {
   const D = S.d.HW; if (!D) return loading();
   const chips = childChips();
   if (!D.topics.length) return chips + `<div class="muted">${sp("noTopics")}</div>`;
+  const prev = D.prev || [];
+  const prevBox = isParentView() || !prev.length ? "" : `<div class="col" style="gap:4px;margin-top:4px">
+    <button data-a="spPrevDrop" style="min-height:46px;border:1.5px dashed ${S.ui.prevDrop ? "#2563EB" : "#C4C8CF"};border-radius:12px;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-size:15px;color:#16181D"><span>➕ Сдать ДЗ по предыдущей теме</span><span style="color:#2563EB">${S.ui.prevDrop ? "▴" : "▾"}</span></button>
+    ${S.ui.prevDrop ? `<div class="muted" style="font-size:12px;padding:0 4px">Если учитель попросил прорешать тему, которую ваша группа прошла до вас или без вас</div>
+      <div style="border:1px solid #D5D8DE;border-radius:12px;background:#fff;overflow:auto;max-height:320px">${prev.map((t) => `<button data-a="spTopic" data-v="${t.number}" style="width:100%;min-height:44px;border:0;border-bottom:1px solid #F1F2F4;background:#fff;text-align:left;padding:0 12px;display:flex;gap:10px;align-items:center;font-size:14px;color:#16181D"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><span>${esc(t.title || "Тема №" + t.number)}</span></button>`).join("")}</div>` : ""}
+  </div>`;
   return chips + `<div class="muted">${sp("hwPick")}</div>` + D.topics.map((t) => {
     const tm = t.submitted_at ? new Date(t.submitted_at).toTimeString().slice(0, 5) : "";
     const lbl = t.debt && t.status !== "submitted" ? "Долг · сдать" : t.status === "checked" ? `ДЗ-1: ${t.hw1 ?? "—"} · ДЗ-2: ${t.hw2 ?? "—"}` : t.status === "submitted" ? sp("hwWait") + (tm ? " · " + tm : "") : sp("hwNew");
     const c = t.debt && t.status !== "submitted" ? ["#FEE2E2", "#991B1B"] : t.status === "checked" ? gradeColor(t.hw1) : t.status === "submitted" ? ["#E0E7FF", "#3730A3"] : ["#FEF3C7", "#92400E"];
-    return `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spTopic" data-v="${t.number}"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><b style="flex:1">${esc(t.title || "Тема №" + t.number)}</b><span class="pill" style="background:${c[0]};color:${c[1]}">${lbl}</span></button>`;
-  }).join("");
+    return `<button class="card" style="flex-direction:row;align-items:center;gap:10px;border:0;text-align:left;color:#16181D" data-a="spTopic" data-v="${t.number}"><span class="muted" style="width:34px;font-weight:600">№${t.number}</span><b style="flex:1">${esc(t.title || "Тема №" + t.number)}${t.extra ? ` <span class="pill" style="background:#F3E8FF;color:#6B21A8;font-weight:600">доп.</span>` : ""}</b><span class="pill" style="background:${c[0]};color:${c[1]}">${lbl}</span></button>`;
+  }).join("") + prevBox;
 }
 function hwTopic4() {
   const D = S.d.HT; const back = `<button class="btn ghost small" style="align-self:flex-start" data-a="spTopic" data-v="">‹ ${sp("topics")}</button>`;
@@ -1414,6 +1420,7 @@ Object.assign(ACT, {
     await run(async () => { await api("payUpload", { student_id: sid(), amount: val("pay_amount"), data }); S.d.P = await spApi("payState", { student_id: sid() }); render(); }, t("sent")); el.disabled = false; },
   spHwTg: async () => run(async () => { await spApi("sHwTgStart", { number: Number(S.ui.hwTopic) }); toast("Бот ждёт фото — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
   spPayTg: async () => run(async () => { await api("payTgStart", { student_id: sid(), amount: val("pay_amount") }); toast("Бот ждёт скриншот — откройте чат с ботом"); if (tg && tg.openTelegramLink) setTimeout(() => tg.openTelegramLink("https://t.me/brooklyn_academy_uz_bot"), 700); }),
+  spPrevDrop: async () => { S.ui.prevDrop = !S.ui.prevDrop; S.keepScroll = true; render(); },
   spTopic: async (v) => { HWP.length = 0; S.ui.hwTopic = v || null; S.d.HT = null; render(); if (v) await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); else await run(async () => { S.d.HW = await spApi("sHw"); render(); }); },
   hwDebtGo: async (v) => { S.tab = 1; S.ui.hwTopic = String(v); S.d.HT = null; render(); await run(async () => { S.d.HT = await spApi("sHwTopic", { student_id: sid(), number: Number(v) }); render(); }); },
   hwUnpick: async (v) => { HWP.splice(Number(v), 1); S.keepScroll = true; render(); },
