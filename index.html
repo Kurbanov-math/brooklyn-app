@@ -1743,6 +1743,12 @@ function a4GroupView(x) {
       <button class="btn ghost" data-a="a4GEdit" data-v="1">✏️ Изменить</button>
     </div>
     <div class="h">Ученики и посещаемость</div>
+    ${V && V.members.length && S.roles.includes("admin") ? (S.ui.gjEdit ? `<div class="card" style="gap:6px;background:#F7F9FC">
+        <b style="font-size:14px">Дата начала для всей группы</b>
+        <input id="gj_date" type="date" min="2026-09-01" max="${tkToday()}" value="${esc(S.ui.gjDate || "")}">
+        <div class="muted" style="font-size:12px">Всем ученикам группы, у кого «в группе с» позже этой даты, поставится эта дата. Кто уже раньше — не изменится. Ученики, переведённые из другой группы, — не раньше даты перевода. После этого учитель сможет отметить прошлые уроки, а за отмеченные уроки появятся начисления.</div>
+        <div class="row"><button class="btn small" style="flex:1" data-a="a4GJSave">Применить ко всем</button><button class="btn ghost small" data-a="a4GJ" data-v="">Отмена</button></div></div>`
+      : `<button class="btn ghost small" data-a="a4GJ" data-v="1">📅 Изменить дату начала для всей группы</button>`) : ""}
     ${!V ? loading() : V.members.length ? V.members.map((m) => { const open = S.ui.gm === m.id, c = m.rate == null ? "#5F6673" : m.rate >= 80 ? "#15803D" : m.rate >= 60 ? "#B45309" : "#B91C1C";
       return `<div class="card" style="gap:8px">
         <button style="border:0;background:none;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;color:#16181D" data-a="a4GM" data-v="${m.id}">
@@ -1838,6 +1844,15 @@ Object.assign(ACT, {
   a4RegNo: async (v) => { if (!confirm("Отклонить заявку?")) return; await run(async () => { await api("regReject", { id: v }); await loadA4Home(); render(); }, t("sent")); },
   a4TrOk: async (v) => run(async () => { await api("transferDecide", { id: v, ok: true }); await loadA4Home(); render(); }, t("sent")),
   a4TrNo: async (v) => run(async () => { await api("transferDecide", { id: v, ok: false }); await loadA4Home(); render(); }, t("sent")),
+  a4GJ: async (v) => { S.ui.gjEdit = !!v; S.keepScroll = true; render(); },
+  a4GJSave: async (v, el) => run(async () => {
+    const d = val("gj_date"); if (!d) throw new Error("Выберите дату");
+    if (!confirm(`Поставить всем ученикам группы дату начала ${d.split("-").reverse().join(".")}?`)) return;
+    el.disabled = true;
+    try { const r = await api("aGroupJoined", { group_id: S.ui.group, date: d }); S.ui.gjEdit = false; S.d.GV = await api("groupView", { id: S.ui.group }); S.keepScroll = true; render();
+      toast(`Готово: изменено ${r.moved + r.partly}${r.partly ? ` (из них ${r.partly} — с даты перевода)` : ""}, без изменений ${r.same}`); }
+    finally { el.disabled = false; }
+  }),
   a4JoinEdit: async (v) => { S.ui.jEdit = v || null; S.keepScroll = true; render(); },
   a4JoinSave: async (v) => run(async () => { const d = val("j_date"); const r = await api("aMemberJoined", { student_id: S.ui.st, group_id: v, date: d }); S.ui.jEdit = null; S.d.AS1 = await api("aStudent", { id: S.ui.st }); S.keepScroll = true; render(); toast(r.note || "Дата сохранена"); }),
   a4Open: async (v) => { if (!v) { S.ui.st = null; render(); return; } if (S.tab !== 1) { S.d.umode = "students"; await openTab(1); } S.ui.st = v; S.d.AS1 = null; render(); await run(async () => { S.d.AS1 = await api("aStudent", { id: v }); render(); }); },
